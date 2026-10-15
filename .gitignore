@@ -16,3 +16,21 @@ airflow.db
 
 **/.astro/dbt_metadata.json
 **/.astro/manifest.slim.json
+
+# --- Secrets: never commit ---
+sa-key.json
+*-key.json
+.env.*
+!.env.example
+
+# --- dbt ---
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+
+# --- Python / editors ---
+.pytest_cache/
+*.pyc
+.ipynb_checkpoints/
+.vscode/

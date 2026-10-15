@@ -1,45 +1,91 @@
-Overview
-========
+# BA882 Team 9 — NYC 311 Pipeline
 
-Welcome to Astronomer! This project was generated after you ran 'astro dev init' using the Astronomer CLI. This readme describes the contents of the project, as well as how to run Apache Airflow on your local machine.
+Daily pipeline over [NYC 311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9)
+to help 311 service-request controllers spot anomalies early and monitor trends
+(request volume by type/area, time to close).
 
-Project Contents
-================
+BA882 Deploying Analytics Pipelines, Boston University, Fall 2026.
 
-Your Astro project contains the following files and folders:
+## Architecture
 
-- dags: This folder contains the Python files for your Airflow Dags. By default, this directory includes one example Dag:
-    - `example_astronauts`: This Dag shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The Dag uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this Dag works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
-- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
-- include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
-- packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
-- requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
-- plugins: Add custom or community plugins for your project to this file. It is empty by default.
-- airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop Dags in this project.
+```
+NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)──▶ BigQuery raw ──(dbt)──▶ staging ─▶ intermediate ─▶ marts ─▶ dashboard / ML
+```
 
-Deploy Your Project Locally
-===========================
+- **Orchestration:** Airflow on Astronomer (DAG `nyc311_ingest`, daily 08:00 NYC time, backfilled from 2026-07-01)
+- **Landing zone:** `gs://team9-ba882-fall26-nyc311/nyc311/raw/service_requests_{created|updated}/date=YYYY-MM-DD/data.json`
+- **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
+  - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
+- **Transformation:** dbt (`dbt/`)
+- **Dashboard:** Streamlit (`dashboard/`, coming)
 
-Start Airflow on your local machine by running 'astro dev start'.
+### Why two extraction streams
 
-This command will spin up five Docker containers on your machine, each for a different Airflow component:
+311 requests change after they are opened. On a typical day there are ~11k new
+requests but ~16k status/resolution updates, so pulling only by `created_date`
+would miss most closures. The DAG pulls both:
 
-- Postgres: Airflow's Metadata Database
-- Scheduler: The Airflow component responsible for monitoring and triggering tasks
-- Dag Processor: The Airflow component responsible for parsing Dags
-- API Server: The Airflow component responsible for serving the Airflow UI and API
-- Triggerer: The Airflow component responsible for triggering deferred tasks
+| Stream | API filter | Raw table |
+|---|---|---|
+| created | `created_date` on the day | `nyc311_raw.service_requests_created` |
+| updated | `resolution_action_updated_date` on the day | `nyc311_raw.service_requests_updated` |
 
-When all five containers are ready the command will open the browser to the Airflow UI at http://localhost:8080/. You should also be able to access your Postgres Database at 'localhost:5432/postgres' with username 'postgres' and password 'postgres'.
+dbt staging unions them and keeps the latest extracted state per `unique_key`.
 
-Note: If you already have either of the above ports allocated, you can either [stop your existing Docker containers or change the port](https://www.astronomer.io/docs/astro/cli/troubleshoot-locally#ports-are-not-available-for-my-local-airflow-webserver).
+## Repository layout
 
-Deploy Your Project to Astronomer
-=================================
+```
+dags/nyc311_ingest.py      Airflow DAG: extract → GCS → BigQuery (per stream)
+include/nyc311/            API client, small-t transform, GCS + BigQuery helpers
+dbt/                       dbt project (sources, staging, intermediate, marts)
+dashboard/                 Streamlit app (to come)
+docs/erd.md                Data model and open questions
+tests/                     Airflow DAG integrity tests
+.env.example               Environment variable template
+```
 
-If you have an Astronomer account, pushing code to a Deployment on Astronomer is simple. For deploying instructions, refer to Astronomer documentation: https://www.astronomer.io/docs/astro/deploy-code/
+## Getting started (Cloud Shell)
 
-Contact
-=======
+1. **Clone and configure**
+   ```bash
+   git clone https://github.com/whkung0903/ba882-team9-nyc311-pipeline.git
+   cd ba882-team9-nyc311-pipeline
+   cp .env.example .env      # then edit .env with real values
+   ```
+   You need a service-account key at the path in `GOOGLE_APPLICATION_CREDENTIALS`
+   and an NYC Open Data app token. Ask Grace; never commit either.
 
-The Astronomer CLI is maintained with love by the Astronomer team. To report a bug or suggest a change, reach out to our support.
+2. **Run Airflow locally (standalone mode)**
+   ```bash
+   astro dev start           # UI on port 8080 via Web Preview, admin / admin
+   ```
+   Turning the DAG on starts the backfill from 2026-07-01. To try a single day first,
+   trigger one run manually from the UI before unpausing.
+
+3. **Run dbt**
+   ```bash
+   cd dbt
+   export GCP_PROJECT=ba882-team9-fall26
+   dbt debug --profiles-dir .
+   dbt build --profiles-dir .      # run + test
+   ```
+
+## Deploying to Astro
+
+Set these Environment Variables on the Astro Deployment (mark secrets as **Secret**):
+
+| Variable | Secret | Value |
+|---|---|---|
+| `GCP_PROJECT` | | `ba882-team9-fall26` |
+| `GCS_BUCKET` | | `team9-ba882-fall26-nyc311` |
+| `BQ_RAW_DATASET` | | `nyc311_raw` |
+| `BQ_LOCATION` | | `us-central1` |
+| `NYC311_APP_TOKEN` | ✔ | NYC Open Data app token |
+| `GCP_SA_KEY_JSON` | ✔ | full JSON content of the service-account key |
+
+## Working agreements
+
+- Branch from `main`, open a PR, get one review, then merge.
+- Track work in GitHub Issues.
+- Raw tables are append-only and owned by Airflow. All business logic lives in dbt.
+- Never commit `.env`, key files, or tokens.
