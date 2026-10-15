@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: stg_nyc311__service_requests
+    description: Deduplicated, typed NYC 311 service requests (latest known state per request).
+    columns:
+      - name: request_id
+        description: Socrata unique_key.
+        tests:
+          - unique
+          - not_null
+      - name: created_at
+        tests:
+          - not_null
+      - name: complaint_type
+        tests:
+          - not_null
+      - name: borough
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["MANHATTAN", "BROOKLYN", "QUEENS", "BRONX", "STATEN ISLAND", "UNSPECIFIED"]
+              config:
+                severity: warn

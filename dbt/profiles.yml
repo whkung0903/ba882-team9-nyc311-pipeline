@@ -1,0 +1,23 @@
+nyc311:
+  target: dev
+  outputs:
+    # Cloud Shell: uses your logged-in gcloud account.
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT') }}"
+      dataset: nyc311
+      location: us-central1
+      threads: 4
+      timeout_seconds: 300
+
+    # Pipeline runs: uses the service-account key file.
+    prod:
+      type: bigquery
+      method: service-account
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
+      project: "{{ env_var('GCP_PROJECT') }}"
+      dataset: nyc311
+      location: us-central1
+      threads: 4
+      timeout_seconds: 300
