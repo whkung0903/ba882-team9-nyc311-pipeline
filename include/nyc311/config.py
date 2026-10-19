@@ -17,8 +17,15 @@ BQ_LOCATION = os.getenv("BQ_LOCATION", "us-central1")
 
 NYC311_APP_TOKEN = os.getenv("NYC311_APP_TOKEN")
 
-# How many days behind the run date we extract. 1 = "yesterday".
+# Most recent day each run extracts, in days behind the run date. 1 = "yesterday".
 NYC311_LAG_DAYS = int(os.getenv("NYC311_LAG_DAYS", "1"))
+
+# How many days each run (re-)extracts, ending at the LAG day.
+# NYC Open Data publishes a day's 311 records gradually: a day is only
+# complete about two days later (checked 2026-10-15: 10/13 complete,
+# 10/14 had ~3% of its rows). Re-pulling a 4-day window means each day's
+# partition is overwritten until it is complete.
+NYC311_LOOKBACK_DAYS = int(os.getenv("NYC311_LOOKBACK_DAYS", "4"))
 
 # The two extraction streams and the API field each one filters on.
 #   created -> new requests opened that day

@@ -12,7 +12,7 @@ BA882 Deploying Analytics Pipelines, Boston University, Fall 2026.
 NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)──▶ BigQuery raw ──(dbt)──▶ staging ─▶ intermediate ─▶ marts ─▶ dashboard / ML
 ```
 
-- **Orchestration:** Airflow on Astronomer (DAG `nyc311_ingest`, daily 08:00 NYC time, backfilled from 2026-07-01)
+- **Orchestration:** Airflow on Astronomer (DAG `nyc311_ingest`, daily 08:00 NYC time, re-pulls the last 4 days, backfilled from 2026-07-01)
 - **Landing zone:** `gs://team9-ba882-fall26-nyc311/nyc311/raw/service_requests_{created|updated}/date=YYYY-MM-DD/data.json`
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
@@ -31,6 +31,14 @@ would miss most closures. The DAG pulls both:
 | updated | `resolution_action_updated_date` on the day | `nyc311_raw.service_requests_updated` |
 
 dbt staging unions them and keeps the latest extracted state per `unique_key`.
+
+### Why each run re-pulls several days
+
+NYC Open Data publishes a day's 311 records gradually. On 2026-10-15, 10/13 was
+complete (~11k created) while 10/14 had only 338 rows. So each run re-extracts the
+last `NYC311_LOOKBACK_DAYS` (default 4) days, overwriting those days' partitions with
+more complete data. The newest 1–2 days in the warehouse are therefore always partial;
+dashboards and anomaly checks should treat them as provisional.
 
 ## Repository layout
 
@@ -81,6 +89,7 @@ Set these Environment Variables on the Astro Deployment (mark secrets as **Secre
 | `BQ_RAW_DATASET` | | `nyc311_raw` |
 | `BQ_LOCATION` | | `us-central1` |
 | `NYC311_APP_TOKEN` | ✔ | NYC Open Data app token |
+| `NYC311_LOOKBACK_DAYS` | | `4` (optional; days each run re-extracts) |
 | `GCP_SA_KEY_JSON` | ✔ | full JSON content of the service-account key |
 
 ## Working agreements
