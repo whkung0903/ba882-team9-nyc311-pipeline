@@ -48,6 +48,8 @@ include/nyc311/            API client, small-t transform, GCS + BigQuery helpers
 dbt/                       dbt project (sources, staging, intermediate, marts)
 dashboard/                 Streamlit app (to come)
 docs/erd.md                Data model and open questions
+docs/eda-guide.md          How to explore the data in BigQuery
+scripts/load_history.py    One-off historical load without Airflow
 tests/                     Airflow DAG integrity tests
 .env.example               Environment variable template
 ```
@@ -77,6 +79,17 @@ tests/                     Airflow DAG integrity tests
    dbt debug --profiles-dir .
    dbt build --profiles-dir .      # run + test
    ```
+
+## Loading history without Airflow
+
+For a large date range, load each day once instead of running the DAG's backfill:
+
+```bash
+set -a; source .env; set +a
+python scripts/load_history.py --start 2026-07-01 --end 2026-10-17
+```
+
+It writes the same GCS paths and raw partitions as the DAG, so the DAG can take over afterwards.
 
 ## Deploying to Astro
 
