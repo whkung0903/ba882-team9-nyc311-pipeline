@@ -47,9 +47,11 @@ def _target_dates(logical_date, dag_run):
     dag_id="nyc311_ingest",
     # 08:00 New York time every day.
     schedule=CronTriggerTimetable("0 8 * * *", timezone=NYC_TZ),
-    # First run extracts up to 2026-07-01; catchup backfills from there.
     start_date=pendulum.datetime(2026, 7, 2, tz=NYC_TZ),
-    catchup=True,
+    # History is loaded with scripts/load_history.py or a UI/CLI backfill.
+    # With catchup off, unpausing schedules only the latest run instead of
+    # every day since start_date.
+    catchup=False,
     max_active_runs=2,
     default_args={
         "owner": "team9",

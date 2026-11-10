@@ -12,7 +12,7 @@ BA882 Deploying Analytics Pipelines, Boston University, Fall 2026.
 NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)──▶ BigQuery raw ──(dbt)──▶ staging ─▶ intermediate ─▶ marts ─▶ dashboard / ML
 ```
 
-- **Orchestration:** Airflow on Astronomer (DAG `nyc311_ingest`, daily 08:00 NYC time, re-pulls the last 4 days, backfilled from 2026-07-01)
+- **Orchestration:** Airflow on Astronomer (DAG `nyc311_ingest`, daily 08:00 NYC time, re-pulls the last 4 days; catchup off)
 - **Landing zone:** `gs://team9-ba882-fall26-nyc311/nyc311/raw/service_requests_{created|updated}/date=YYYY-MM-DD/data.json`
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
@@ -69,8 +69,8 @@ tests/                     Airflow DAG integrity tests
    ```bash
    astro dev start           # UI on port 8080 via Web Preview, admin / admin
    ```
-   Turning the DAG on starts the backfill from 2026-07-01. To try a single day first,
-   trigger one run manually from the UI before unpausing.
+   Turning the DAG on schedules only the latest run (catchup is off). Fill gaps with a backfill
+   (Trigger → Backfill) or `scripts/load_history.py`.
 
 3. **Run dbt**
    ```bash
