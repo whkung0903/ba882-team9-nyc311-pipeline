@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: nyc311_raw
     description: Raw NYC 311 extracts landed by the `nyc311_ingest` Airflow DAG. All API fields are STRING.
-    database: "{{ env_var('GCP_PROJECT') }}"
+    database: "{{ env_var('GCP_PROJECT', 'ba882-team9-fall26') }}"
     schema: nyc311_raw
     config:
       loaded_at_field: _loaded_at

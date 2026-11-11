@@ -2,11 +2,14 @@ nyc311:
   target: dev
   outputs:
     # Cloud Shell: uses your logged-in gcloud account.
+    # DBT_DATASET sets the dataset prefix. Unset = the shared nyc311_* datasets.
+    # Set it to build into your own copies while developing, e.g.
+    #   export DBT_DATASET=dev_kara  ->  dev_kara_staging, dev_kara_marts, ...
     dev:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT') }}"
-      dataset: nyc311
+      project: "{{ env_var('GCP_PROJECT', 'ba882-team9-fall26') }}"
+      dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4
       timeout_seconds: 300
@@ -16,8 +19,8 @@ nyc311:
       type: bigquery
       method: service-account
       keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
-      project: "{{ env_var('GCP_PROJECT') }}"
-      dataset: nyc311
+      project: "{{ env_var('GCP_PROJECT', 'ba882-team9-fall26') }}"
+      dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4
       timeout_seconds: 300
