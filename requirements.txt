@@ -3,6 +3,10 @@ google-cloud-storage>=2.16
 google-cloud-bigquery>=3.20
 requests>=2.31
 
+# Runs the dbt project as Airflow tasks (dags/nyc311_dbt.py). dbt itself is
+# installed in a separate virtualenv by the Dockerfile.
+astronomer-cosmos
+
 # google-api-core 2.36+ requires opentelemetry-api>=1.44. Astro Runtime 3.3-9
 # ships opentelemetry-api/sdk 1.42.1, so pip upgraded only the api, leaving it
 # out of step with the sdk, and Airflow itself failed to import. 2.35 and
