@@ -8,7 +8,7 @@ nyc311:
     dev:
       type: bigquery
       method: oauth
-      project: "{{ env_var('GCP_PROJECT') }}"
+      project: "{{ env_var('GCP_PROJECT', 'ba882-team9-fall26') }}"
       dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4
@@ -19,7 +19,7 @@ nyc311:
       type: bigquery
       method: service-account
       keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
-      project: "{{ env_var('GCP_PROJECT') }}"
+      project: "{{ env_var('GCP_PROJECT', 'ba882-team9-fall26') }}"
       dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4

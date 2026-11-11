@@ -29,10 +29,22 @@ from cosmos import DbtDag, ExecutionConfig, ExecutionMode, ProfileConfig, Projec
 NYC_TZ = "America/New_York"
 DBT_PROJECT_PATH = (Path(__file__).parent / "../dbt").resolve()
 ASTRO_DBT = "/usr/local/airflow/dbt_venv/bin/dbt"
-DBT_EXECUTABLE = os.path.expanduser(
-    os.getenv("DBT_EXECUTABLE_PATH")
-    or (ASTRO_DBT if os.path.exists(ASTRO_DBT) else shutil.which("dbt") or ASTRO_DBT)
-)
+
+
+def _find_dbt() -> str:
+    """First dbt executable that exists: DBT_EXECUTABLE_PATH, Astro's venv, then PATH.
+
+    Reads os.environ directly: Astro's DAG integrity check patches os.getenv to
+    return fake values such as MOCKED_DBT_EXECUTABLE_PATH_VALUE.
+    """
+    candidates = [os.environ.get("DBT_EXECUTABLE_PATH"), ASTRO_DBT, shutil.which("dbt")]
+    for path in candidates:
+        if path and os.path.isfile(os.path.expanduser(path)):
+            return os.path.expanduser(path)
+    return ASTRO_DBT
+
+
+DBT_EXECUTABLE = _find_dbt()
 
 nyc311_dbt = DbtDag(
     dag_id="nyc311_dbt",
