@@ -10,8 +10,9 @@ seed-paths: ["seeds"]
 snapshot-paths: ["snapshots"]
 clean-targets: ["target", "dbt_packages"]
 
-# The profile's base dataset is `nyc311`; dbt appends +schema,
-# so models land in nyc311_staging / nyc311_intermediate / nyc311_marts.
+# The profile's base dataset is `nyc311` (or $DBT_DATASET); dbt appends +schema,
+# so models land in nyc311_staging / nyc311_intermediate / nyc311_marts,
+# and seeds in nyc311_seeds.
 models:
   nyc311:
     staging:
@@ -23,3 +24,7 @@ models:
     marts:
       +materialized: table
       +schema: marts
+
+seeds:
+  nyc311:
+    +schema: seeds
