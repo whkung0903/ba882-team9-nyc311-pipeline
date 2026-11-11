@@ -16,7 +16,7 @@ NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)
 - **Landing zone:** `gs://team9-ba882-fall26-nyc311/nyc311/raw/service_requests_{created|updated}/date=YYYY-MM-DD/data.json`
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
-- **Transformation:** dbt (`dbt/`)
+- **Transformation:** dbt (`dbt/`), run on Astro by the `nyc311_dbt` DAG (Cosmos, daily 09:00 NYC time)
 - **Dashboard:** Streamlit (`dashboard/`, coming)
 
 ### Why two extraction streams
@@ -44,6 +44,7 @@ dashboards and anomaly checks should treat them as provisional.
 
 ```
 dags/nyc311_ingest.py      Airflow DAG: extract → GCS → BigQuery (per stream)
+dags/nyc311_dbt.py         Airflow DAG: runs and tests every dbt model (Cosmos)
 include/nyc311/            API client, small-t transform, GCS + BigQuery helpers
 dbt/                       dbt project (sources, staging, intermediate, marts)
 dashboard/                 Streamlit app (to come)
