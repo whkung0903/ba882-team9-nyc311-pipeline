@@ -5,6 +5,11 @@ Runs the dbt project in `dbt/` as an Airflow DAG with astronomer-cosmos,
 the same pattern as the course's in-class project. Each dbt model and its
 tests become Airflow tasks, wired automatically from `ref()` / `source()`.
 
+The dbt project is read from dbt/ beside dags/ (Cloud Shell, the deploy
+check) or from the copy in the image at /usr/local/airflow/dbt (Astro, where
+DAG Deploy ships dags/ without dbt/). Changes to dbt/ therefore reach Astro
+through a full `astro deploy` (image + DAGs), not a DAG-only deploy.
+
 Runs daily at 09:00 New York time, one hour after `nyc311_ingest` (08:00)
 has loaded the raw tables, and writes to the shared `nyc311_*` datasets.
 
@@ -27,7 +32,25 @@ from airflow.timetables.trigger import CronTriggerTimetable
 from cosmos import DbtDag, ExecutionConfig, ExecutionMode, ProfileConfig, ProjectConfig
 
 NYC_TZ = "America/New_York"
-DBT_PROJECT_PATH = (Path(__file__).parent / "../dbt").resolve()
+IMAGE_DBT_PROJECT = Path("/usr/local/airflow/dbt")
+
+
+def _find_dbt_project() -> Path:
+    """The dbt project next to dags/ if present, else the copy built into the image.
+
+    With DAG Deploy, Astro ships dags/ as a separate versioned bundle under
+    /tmp/airflow/dag_bundles/..., which does not contain dbt/. The whole repo,
+    dbt/ included, is still built into the image at /usr/local/airflow, a path
+    that exists both when the DAG is parsed and when its tasks run.
+    """
+    beside_dags = (Path(__file__).parent / "../dbt").resolve()
+    for path in (beside_dags, IMAGE_DBT_PROJECT):
+        if (path / "dbt_project.yml").is_file():
+            return path
+    return IMAGE_DBT_PROJECT
+
+
+DBT_PROJECT_PATH = _find_dbt_project()
 ASTRO_DBT = "/usr/local/airflow/dbt_venv/bin/dbt"
 
 
