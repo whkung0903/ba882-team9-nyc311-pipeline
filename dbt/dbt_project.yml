@@ -28,3 +28,7 @@ models:
 seeds:
   nyc311:
     +schema: seeds
+    seed_day_types:
+      +column_types:
+        date: date
+        is_holiday: boolean
