@@ -21,28 +21,37 @@ by_type as (
         count(*)                                                    as n_requests,
         countif(is_closed)                                          as n_closed,
         countif(not is_closed)                                      as n_open,
-        countif(is_closed and not is_duplicate and not has_dq_issue) as n_benchmark,
-        approx_quantiles(
-            if(is_closed and not is_duplicate and not has_dq_issue, resolution_hours, null),
-            100
-        )                                                           as hour_quantiles
+        countif(is_closed and not is_duplicate and not has_dq_issue) as n_benchmark
     from requests
     group by complaint_type
+
+),
+
+-- exact percentiles (approx_quantiles can change a little between runs)
+percentiles as (
+
+    select distinct
+        complaint_type,
+        percentile_cont(resolution_hours, 0.5) over (partition by complaint_type) as p50,
+        percentile_cont(resolution_hours, 0.9) over (partition by complaint_type) as p90
+    from requests
+    where is_closed and not is_duplicate and not has_dq_issue
 
 )
 
 select
-    complaint_type,
-    n_requests,
-    n_closed,
-    n_benchmark,
-    round(safe_divide(n_open, n_requests), 3) as open_rate,
+    t.complaint_type,
+    t.n_requests,
+    t.n_closed,
+    t.n_benchmark,
+    round(safe_divide(t.n_open, t.n_requests), 3) as open_rate,
 
     -- too few clean closes -> leave the benchmark empty
-    if(n_benchmark >= {{ var('benchmark_min_closed') }}, hour_quantiles[safe_offset(50)], null) as p50_resolution_hours,
-    if(n_benchmark >= {{ var('benchmark_min_closed') }}, hour_quantiles[safe_offset(90)], null) as p90_resolution_hours,
+    if(t.n_benchmark >= {{ var('benchmark_min_closed') }}, round(p.p50, 2), null) as p50_resolution_hours,
+    if(t.n_benchmark >= {{ var('benchmark_min_closed') }}, round(p.p90, 2), null) as p90_resolution_hours,
 
     -- types that mostly never close (e.g. tree work orders, taxi complaints)
-    (safe_divide(n_open, n_requests) > {{ var('structural_open_rate') }} or n_closed = 0) as is_structurally_open
+    (safe_divide(t.n_open, t.n_requests) > {{ var('structural_open_rate') }} or t.n_closed = 0) as is_structurally_open
 
-from by_type
+from by_type t
+left join percentiles p on t.complaint_type = p.complaint_type
