@@ -32,7 +32,6 @@ renamed as (
         -- timestamps (NYC local time, as published)
         safe_cast(created_date as datetime)                as created_at,
         safe_cast(closed_date as datetime)                 as closed_at,
-        safe_cast(due_date as datetime)                    as due_at,
         safe_cast(resolution_action_updated_date as datetime) as resolution_updated_at,
 
         -- what

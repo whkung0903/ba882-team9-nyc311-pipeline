@@ -25,6 +25,21 @@ models:
       +materialized: table
       +schema: marts
 
+vars:
+  # first day of our raw history
+  history_start_date: "2026-07-01"
+  # set this to pin the "as-of" day (e.g. --vars '{as_of_date: 2026-10-17}');
+  # otherwise as_of_date() uses the latest complete day in the data
+  as_of_date: null
+  # benchmarks only use requests at least this old, so recent ones have had time to close
+  benchmark_min_age_days: 30
+  # need at least this many clean closed requests to report p50/p90
+  benchmark_min_closed: 20
+  # share of requests still open that makes a type "structurally open"
+  structural_open_rate: 0.5
+  # top N complaint types by volume are focus types
+  focus_type_count: 20
+
 seeds:
   nyc311:
     +schema: seeds
@@ -32,3 +47,14 @@ seeds:
       +column_types:
         date: date
         is_holiday: boolean
+    seed_complaint_categories:
+      +column_types:
+        complaint_type: string
+        category: string
+        agency: string
+    seed_resolution_outcomes:
+      +column_types:
+        resolution_key: string
+        resolution_outcome: string
+        is_duplicate: boolean
+        example_description: string
