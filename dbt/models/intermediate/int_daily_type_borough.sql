@@ -2,7 +2,7 @@
 WITH requests AS (
 
     SELECT
-        DATE(created_at) AS complaint_date,
+        created_date AS complaint_date,
         borough,
         complaint_type,
         day_type
@@ -32,3 +32,4 @@ daily_counts AS (
 
 SELECT *
 FROM daily_counts
+
