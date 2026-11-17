@@ -1,0 +1,52 @@
+version: 2
+
+seeds:
+  - name: seed_complaint_categories
+    description: >
+      Maps each 311 complaint_type to a broader category and its main agency.
+      complaint_type has to match staging exactly (HPD types are all caps).
+      For types handled by 2 agencies we kept the one with more requests.
+    columns:
+      - name: complaint_type
+        tests:
+          - unique
+          - not_null
+      - name: category
+        tests:
+          - not_null
+      - name: agency
+        tests:
+          - not_null
+
+  - name: seed_resolution_outcomes
+    description: >
+      Maps resolution text to an outcome. Joined on resolution_key, which is the
+      description lowercased with everything except a-z and 0-9 removed:
+      regexp_replace(lower(resolution_description), r'[^a-z0-9]', '').
+      This way the join still works if the text encoding gets fixed in staging.
+      Labels were made with keyword rules and checked by hand for the top ~120 texts.
+      Blank / N/A descriptions are not in here (they become 'other' downstream).
+    columns:
+      - name: resolution_key
+        tests:
+          - unique
+          - not_null
+      - name: resolution_outcome
+        description: >
+          ticket = a summons, violation or arrest was issued.
+          fixed = the problem was there and got taken care of (with or without enforcement,
+          e.g. NYPD "no criminal violation ... condition was corrected").
+          no_violation_found = the agency showed up and didn't see the problem.
+          not_needed = closed with no action: agency decided nothing was needed,
+          a duplicate of an earlier request, or not that agency's jurisdiction.
+          no_access = the agency couldn't get in or reach anyone to inspect.
+          other = the text doesn't say what happened (e.g. "see our website", N/A).
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ticket", "fixed", "no_violation_found", "not_needed", "no_access", "other"]
+      - name: is_duplicate
+        description: True when the agency closed it as a duplicate of an earlier request.
+      - name: example_description
+        description: One original resolution text for this key, just for readability.

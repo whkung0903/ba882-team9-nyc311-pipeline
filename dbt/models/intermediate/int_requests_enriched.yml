@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: int_requests_enriched
+    description: >
+      One row per service request (same grain as staging) with complaint category,
+      day type, resolution outcome and data quality flags added. All marts read from this.
+    columns:
+      - name: request_id
+        tests:
+          - unique
+          - not_null
+      - name: created_at
+        description: When the request was opened (NYC local time).
+        tests:
+          - not_null
+      - name: closed_at
+      - name: resolution_updated_at
+      - name: created_date
+        description: date(created_at). Use this for daily counts.
+      - name: created_hour
+        description: Hour of day the request was opened (0-23).
+      - name: day_type
+        description: weekday / weekend / holiday, from seed_day_types.
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: is_holiday
+      - name: agency
+      - name: agency_name
+      - name: complaint_type
+        tests:
+          - not_null
+      - name: complaint_category
+        description: From seed_complaint_categories; 'Uncategorized' if the type is missing from the seed.
+      - name: descriptor
+      - name: channel
+      - name: borough
+        description: Upper case, as in staging. Can be 'UNSPECIFIED'.
+      - name: incident_zip
+      - name: incident_address
+        description: Null for about 3% of requests.
+      - name: street_name
+      - name: city
+      - name: location_type
+      - name: address_type
+      - name: community_board
+      - name: council_district
+      - name: precinct
+        description: Police precinct number as an integer ('Precinct 75' -> 75). Null when 'Unspecified'.
+      - name: bbl
+      - name: latitude
+      - name: longitude
+      - name: status
+      - name: is_closed
+        description: status = 'Closed'. We trust status over closed_at; disagreements are flagged in dq_status_mismatch.
+      - name: resolution_hours
+        description: Hours from created_at to closed_at. Only for closed requests where closed_at >= created_at.
+      - name: resolution_description
+      - name: resolution_outcome
+        description: From seed_resolution_outcomes; 'other' when blank or not mapped.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["ticket", "fixed", "no_violation_found", "not_needed", "no_access", "other"]
+      - name: is_no_violation
+        description: resolution_outcome = 'no_violation_found'.
+      - name: is_duplicate
+        description: Agency closed it as a duplicate of an earlier request.
+      - name: dq_closed_before_created
+      - name: dq_zero_duration
+        description: closed_at exactly equals created_at.
+      - name: dq_status_mismatch
+        description: Status is Closed but there is no closed_at, or the other way around.
+      - name: has_dq_issue
+        description: Any of the three dq_ flags.
+      - name: last_seen_run_date
+      - name: _loaded_at

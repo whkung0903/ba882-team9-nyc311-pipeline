@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: fct_overdue_requests
+    description: >
+      One row per request still open on the as-of date (excluding structurally open types),
+      with its age and how far past its type's p90 it is. Feeds the Overdue requests view.
+    columns:
+      - name: request_id
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_requests_enriched')
+                field: request_id
+      - name: created_at
+      - name: created_date
+      - name: as_of_date
+        description: The day ages are measured to (latest complete day, see macros/as_of_date.sql).
+      - name: complaint_type
+      - name: complaint_category
+      - name: agency
+      - name: borough
+      - name: precinct
+      - name: incident_address
+      - name: status
+        description: Current status. Can be 'Closed' if the request closed after the as-of day.
+      - name: has_dq_issue
+      - name: age_days
+      - name: age_hours
+        description: Hours from created_at to the end of the as-of day.
+      - name: type_p90_hours
+        description: p90 resolution hours for the type. Null if the type has too few closes.
+      - name: age_bucket
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["0-6 days", "7-13 days", "14-29 days", "30+ days"]
+      - name: is_overdue
+        description: age_hours > type_p90_hours.
+      - name: hours_over_p90
