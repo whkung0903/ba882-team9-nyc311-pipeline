@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: int_type_benchmarks
+    description: >
+      One row per complaint type: usual time to close (p50/p90) and open rate.
+      Built from requests at least benchmark_min_age_days old as of the as-of date.
+    columns:
+      - name: complaint_type
+        tests:
+          - unique
+          - not_null
+      - name: n_requests
+      - name: n_closed
+      - name: n_benchmark
+        description: Clean closed requests used for p50/p90 (not a duplicate, no dq flag).
+      - name: open_rate
+        description: Share of requests still not closed.
+      - name: p50_resolution_hours
+        description: Null when n_benchmark < benchmark_min_closed.
+      - name: p90_resolution_hours
+        description: Null when n_benchmark < benchmark_min_closed.
+      - name: is_structurally_open
+        description: open_rate > structural_open_rate, or nothing ever closed. These types are left out of overdue requests.
