@@ -1,5 +1,5 @@
 
-{% set cutoff_date = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff_date = as_of_date() %}
 {% set multiplier = var('spike_multiplier', 3) %}
 {% set min_count = var('min_alert_count', 5) %}
 
@@ -14,7 +14,7 @@ WITH daily AS (
 
     FROM {{ ref('int_daily_type_borough') }}
 
-    WHERE complaint_date <= DATE('{{ cutoff_date }}')
+    WHERE complaint_date <= {{ cutoff_date }}
 
 ),
 
@@ -102,7 +102,7 @@ address_counts AS (
     FROM {{ ref('int_address_daily') }}
 
     WHERE location_source = 'ADDRESS'
-      AND complaint_date <= DATE('{{ cutoff_date }}')
+      AND complaint_date <= {{ cutoff_date }}
 
     GROUP BY 1, 2, 3, 4
 
@@ -186,9 +186,9 @@ SELECT
     a.top_address,
     a.top_address_count,
 
-    DATE('{{ cutoff_date }}') AS reporting_cutoff_date,
+    {{ cutoff_date }} AS reporting_cutoff_date,
 
-    b.complaint_date = DATE('{{ cutoff_date }}')
+    b.complaint_date = {{ cutoff_date }}
         AS is_reporting_date
 
 FROM baselines b

@@ -1,5 +1,5 @@
 
-{% set cutoff = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff = as_of_date() %}
 {% set multiplier = var('spike_multiplier', 3) %}
 {% set min_count = var('min_alert_count', 5) %}
 
@@ -11,7 +11,7 @@ WITH source_daily AS (
         day_type,
         complaint_count
     FROM {{ ref('int_daily_type_borough') }}
-    WHERE complaint_date <= DATE('{{ cutoff }}')
+    WHERE complaint_date <= {{ cutoff }}
 ),
 
 history AS (
@@ -114,9 +114,9 @@ comparison AS (
 
         COUNTIF(
             a.reporting_cutoff_date IS DISTINCT FROM
-                DATE('{{ cutoff }}')
+                {{ cutoff }}
             OR a.is_reporting_date IS DISTINCT FROM
-                (a.complaint_date = DATE('{{ cutoff }}'))
+                (a.complaint_date = {{ cutoff }})
         ) AS reporting_date_mismatches
 
     FROM expected e

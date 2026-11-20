@@ -1,5 +1,5 @@
 
-{% set cutoff = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff = as_of_date() %}
 {% set recent_days = var('hotspot_window_days', 3) %}
 {% set chronic_days = var('chronic_window_days', 30) %}
 {% set chronic_min_count = var('chronic_min_count', 5) %}
@@ -10,10 +10,10 @@ WITH source_data AS (
     FROM {{ ref('int_address_daily') }}
     WHERE complaint_date BETWEEN
         DATE_SUB(
-            DATE('{{ cutoff }}'),
+            {{ cutoff }},
             INTERVAL {{ chronic_days - 1 }} DAY
         )
-        AND DATE('{{ cutoff }}')
+        AND {{ cutoff }}
 ),
 
 expected_counts AS (
@@ -26,7 +26,7 @@ expected_counts AS (
         SUM(
             IF(
                 complaint_date >= DATE_SUB(
-                    DATE('{{ cutoff }}'),
+                    {{ cutoff }},
                     INTERVAL {{ recent_days - 1 }} DAY
                 ),
                 complaint_count,
@@ -36,7 +36,7 @@ expected_counts AS (
 
         COUNTIF(
             complaint_date >= DATE_SUB(
-                DATE('{{ cutoff }}'),
+                {{ cutoff }},
                 INTERVAL {{ recent_days - 1 }} DAY
             )
         ) AS active_days_72h,

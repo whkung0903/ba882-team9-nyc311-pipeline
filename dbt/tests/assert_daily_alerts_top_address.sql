@@ -1,5 +1,5 @@
 
-{% set cutoff = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff = as_of_date() %}
 
 WITH address_counts AS (
     SELECT
@@ -21,7 +21,7 @@ WITH address_counts AS (
     FROM {{ ref('int_address_daily') }}
 
     WHERE location_source = 'ADDRESS'
-      AND complaint_date <= DATE('{{ cutoff }}')
+      AND complaint_date <= {{ cutoff }}
 
     GROUP BY 1, 2, 3, 4
 ),

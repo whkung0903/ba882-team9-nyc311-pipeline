@@ -1,7 +1,7 @@
 
 {{ config(materialized='table') }}
 
-{% set cutoff_date = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff_date = as_of_date() %}
 
 WITH requests AS (
 
@@ -20,7 +20,7 @@ WITH requests AS (
     FROM {{ ref('int_requests_enriched') }}
 
     WHERE created_date IS NOT NULL
-      AND created_date <= DATE('{{ cutoff_date }}')
+      AND created_date <= {{ cutoff_date }}
 
 ),
 
@@ -42,7 +42,7 @@ calendar AS (
     CROSS JOIN date_bounds b
 
     WHERE d.date BETWEEN b.first_date
-                     AND DATE('{{ cutoff_date }}')
+                     AND {{ cutoff_date }}
 
 ),
 
@@ -96,7 +96,7 @@ daily_closed AS (
       AND closed_at IS NOT NULL
       AND created_at IS NOT NULL
       AND closed_at >= created_at
-      AND DATE(closed_at) <= DATE('{{ cutoff_date }}')
+      AND DATE(closed_at) <= {{ cutoff_date }}
 
     GROUP BY 1, 2
 
@@ -170,10 +170,9 @@ SELECT
         closed_count
     ) AS no_violation_rate,
 
-    DATE('{{ cutoff_date }}')
-        AS reporting_cutoff_date,
+    {{ cutoff_date }} AS reporting_cutoff_date,
 
-    activity_date = DATE('{{ cutoff_date }}')
+    activity_date = {{ cutoff_date }}
         AS is_reporting_date
 
 FROM backlog_flow

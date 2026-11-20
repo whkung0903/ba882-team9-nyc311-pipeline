@@ -1,5 +1,5 @@
 
-{% set cutoff = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff = as_of_date() %}
 
 WITH requests AS (
     SELECT
@@ -14,7 +14,7 @@ WITH requests AS (
         ) AS agency
     FROM {{ ref('int_requests_enriched') }}
     WHERE created_date IS NOT NULL
-      AND created_date <= DATE('{{ cutoff }}')
+      AND created_date <= {{ cutoff }}
 ),
 
 events AS (
@@ -41,7 +41,7 @@ events AS (
       AND closed_at IS NOT NULL
       AND created_at IS NOT NULL
       AND closed_at >= created_at
-      AND DATE(closed_at) <= DATE('{{ cutoff }}')
+      AND DATE(closed_at) <= {{ cutoff }}
     GROUP BY 1, 2
 ),
 
@@ -63,7 +63,7 @@ calendar AS (
     FROM {{ ref('seed_day_types') }}
     WHERE date BETWEEN
         (SELECT MIN(created_date) FROM requests)
-        AND DATE('{{ cutoff }}')
+        AND {{ cutoff }}
 ),
 
 agencies AS (
@@ -107,8 +107,8 @@ expected_flow AS (
 expected AS (
     SELECT
         *,
-        DATE('{{ cutoff }}') AS reporting_cutoff_date,
-        activity_date = DATE('{{ cutoff }}')
+        {{ cutoff }} AS reporting_cutoff_date,
+        activity_date = {{ cutoff }}
             AS is_reporting_date
     FROM expected_flow
 ),

@@ -1,7 +1,7 @@
 
 {{ config(materialized='table') }}
 
-{% set cutoff_date = var('alerts_cutoff_date', '2026-11-15') %}
+{% set cutoff_date = as_of_date() %}
 {% set recent_days = var('hotspot_window_days', 3) %}
 {% set chronic_days = var('chronic_window_days', 30) %}
 {% set chronic_min_count = var('chronic_min_count', 5) %}
@@ -21,10 +21,10 @@ WITH source_data AS (
 
     WHERE complaint_date BETWEEN
         DATE_SUB(
-            DATE('{{ cutoff_date }}'),
+            {{ cutoff_date }},
             INTERVAL {{ chronic_days - 1 }} DAY
         )
-        AND DATE('{{ cutoff_date }}')
+        AND {{ cutoff_date }}
 
 ),
 
@@ -36,11 +36,11 @@ hotspot_counts AS (
         hotspot_key,
         location_source,
 
-        -- Complaints during the last 3 complete days
+        -- Complaints during the last 3 complete calendar days
         SUM(
             CASE
                 WHEN complaint_date >= DATE_SUB(
-                    DATE('{{ cutoff_date }}'),
+                    {{ cutoff_date }},
                     INTERVAL {{ recent_days - 1 }} DAY
                 )
                 THEN complaint_count
@@ -48,10 +48,10 @@ hotspot_counts AS (
             END
         ) AS complaints_72h,
 
-        -- Number of distinct active days in 72h
+        -- Number of active days in the recent window
         COUNTIF(
             complaint_date >= DATE_SUB(
-                DATE('{{ cutoff_date }}'),
+                {{ cutoff_date }},
                 INTERVAL {{ recent_days - 1 }} DAY
             )
         ) AS active_days_72h,
@@ -59,7 +59,7 @@ hotspot_counts AS (
         -- Complaints during the last 30 days
         SUM(complaint_count) AS complaints_30d,
 
-        -- Number of distinct active days in 30 days
+        -- Number of active days in the last 30 days
         COUNT(*) AS active_days_30d,
 
         MAX(complaint_date) AS last_complaint_date
@@ -89,7 +89,7 @@ active_hotspots AS (
 
     FROM hotspot_counts
 
-    -- Keep locations with complaints in last 72h
+    -- Keep locations with complaints in the recent window
     WHERE complaints_72h > 0
 
 ),
@@ -109,14 +109,14 @@ ranked_hotspots AS (
 )
 
 SELECT
-    DATE('{{ cutoff_date }}') AS reporting_cutoff_date,
+    {{ cutoff_date }} AS reporting_cutoff_date,
 
     DATE_SUB(
-        DATE('{{ cutoff_date }}'),
+        {{ cutoff_date }},
         INTERVAL {{ recent_days - 1 }} DAY
     ) AS window_start_date,
 
-    DATE('{{ cutoff_date }}') AS window_end_date,
+    {{ cutoff_date }} AS window_end_date,
 
     borough,
     complaint_type,
