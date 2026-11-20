@@ -1,0 +1,49 @@
+
+version: 2
+
+models:
+  - name: int_address_daily
+    description: >
+      Daily complaint counts by borough, complaint type,
+      and hotspot location. Uses normalized addresses
+      with coordinate fallback for hotspot detection.
+
+    columns:
+      - name: complaint_date
+        description: Date the complaint was created.
+        tests:
+          - not_null
+
+      - name: borough
+        description: Borough where the complaint occurred.
+        tests:
+          - not_null
+
+      - name: complaint_type
+        description: Type of NYC 311 complaint.
+        tests:
+          - not_null
+
+      - name: hotspot_key
+        description: >
+          Location identifier based on a normalized
+          address or coordinate fallback.
+        tests:
+          - not_null
+
+      - name: location_source
+        description: >
+          Indicates whether the hotspot key comes
+          from an address or coordinates.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ADDRESS', 'COORD']
+
+      - name: complaint_count
+        description: >
+          Number of complaints for each date,
+          borough, complaint type, and hotspot.
+        tests:
+          - not_null

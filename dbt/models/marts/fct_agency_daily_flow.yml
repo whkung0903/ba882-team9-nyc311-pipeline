@@ -1,0 +1,60 @@
+
+version: 2
+
+models:
+  - name: fct_agency_daily_flow
+    description: >
+      Daily NYC 311 agency performance, including
+      created and closed complaints, net flow,
+      cumulative backlog, and no-violation rate.
+      Includes zero-filled dates for each agency.
+
+    columns:
+      - name: activity_date
+        tests:
+          - not_null
+
+      - name: day_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['weekday', 'weekend', 'holiday']
+
+      - name: agency
+        tests:
+          - not_null
+
+      - name: created_count
+        tests:
+          - not_null
+
+      - name: closed_count
+        tests:
+          - not_null
+
+      - name: net_flow
+        tests:
+          - not_null
+
+      - name: cumulative_backlog
+        tests:
+          - not_null
+
+      - name: no_violation_count
+        tests:
+          - not_null
+
+      - name: no_violation_rate
+        description: >
+          No-violation cases divided by valid closed
+          cases on the activity date. NULL when
+          there are no closed complaints.
+
+      - name: reporting_cutoff_date
+        tests:
+          - not_null
+
+      - name: is_reporting_date
+        tests:
+          - not_null
