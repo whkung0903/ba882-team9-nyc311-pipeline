@@ -90,6 +90,10 @@ nyc311_dbt = DbtDag(
     start_date=pendulum.datetime(2026, 11, 1, tz=NYC_TZ),
     catchup=False,
     max_active_runs=1,
+    # Each Cosmos task is its own dbt process that parses the whole project.
+    # Five at once ran the Astro worker out of memory (tasks failed with no
+    # log), so run at most two dbt tasks at a time.
+    max_active_tasks=2,
     default_args={"owner": "team9", "retries": 2, "retry_delay": timedelta(minutes=5)},
     doc_md=__doc__,
     tags=["nyc311", "dbt", "transform"],
