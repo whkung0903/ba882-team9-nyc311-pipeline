@@ -1,0 +1,41 @@
+
+version: 2
+
+models:
+  - name: int_daily_type_borough
+    description: >
+      Daily complaint counts by borough and complaint type.
+      Includes zero-filled combinations for dates without
+      complaints, supporting historical baseline calculation
+      and spike detection.
+
+    columns:
+      - name: complaint_date
+        description: Date of the complaint.
+        tests:
+          - not_null
+
+      - name: borough
+        description: NYC borough where the complaint occurred.
+        tests:
+          - not_null
+
+      - name: complaint_type
+        description: Type of NYC 311 complaint.
+        tests:
+          - not_null
+
+      - name: day_type
+        description: Weekday, weekend, or holiday.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['weekday', 'weekend', 'holiday']
+
+      - name: complaint_count
+        description: >
+          Number of complaints for each date, borough,
+          and complaint type. Includes zero-filled counts.
+        tests:
+          - not_null

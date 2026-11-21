@@ -1,0 +1,59 @@
+
+version: 2
+
+models:
+  - name: fct_daily_alerts
+    description: >
+      Daily NYC 311 complaint spike alerts by borough
+      and complaint type. Uses a historical same-weekday
+      median and configurable alert thresholds.
+
+    columns:
+      - name: complaint_date
+        tests:
+          - not_null
+
+      - name: borough
+        tests:
+          - not_null
+
+      - name: complaint_type
+        tests:
+          - not_null
+
+      - name: day_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['weekday', 'weekend', 'holiday']
+
+      - name: complaint_count
+        tests:
+          - not_null
+
+      - name: baseline_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - INSUFFICIENT_HISTORY
+                  - ZERO_BASELINE
+                  - POSITIVE_BASELINE
+
+      - name: alert_flag
+        tests:
+          - not_null
+
+      - name: is_3x_spike
+        tests:
+          - not_null
+
+      - name: reporting_cutoff_date
+        tests:
+          - not_null
+
+      - name: is_reporting_date
+        tests:
+          - not_null

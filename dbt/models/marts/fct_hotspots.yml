@@ -1,0 +1,70 @@
+
+version: 2
+
+models:
+  - name: fct_hotspots
+    description: >
+      NYC 311 hotspots based on complaints during the
+      last three complete calendar days. Includes
+      30-day complaint activity, chronic hotspot flags,
+      and ranking by borough and complaint type.
+
+    columns:
+      - name: reporting_cutoff_date
+        tests:
+          - not_null
+
+      - name: window_start_date
+        tests:
+          - not_null
+
+      - name: window_end_date
+        tests:
+          - not_null
+
+      - name: borough
+        tests:
+          - not_null
+
+      - name: complaint_type
+        tests:
+          - not_null
+
+      - name: hotspot_key
+        tests:
+          - not_null
+
+      - name: location_source
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ADDRESS', 'COORD']
+
+      - name: complaints_72h
+        tests:
+          - not_null
+
+      - name: active_days_72h
+        tests:
+          - not_null
+
+      - name: complaints_30d
+        tests:
+          - not_null
+
+      - name: active_days_30d
+        tests:
+          - not_null
+
+      - name: chronic_flag
+        tests:
+          - not_null
+
+      - name: hotspot_rank
+        tests:
+          - not_null
+
+      - name: last_complaint_date
+        tests:
+          - not_null

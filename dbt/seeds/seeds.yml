@@ -50,3 +50,42 @@ seeds:
         description: True when the agency closed it as a duplicate of an earlier request.
       - name: example_description
         description: One original resolution text for this key, just for readability.
+
+
+  - name: seed_day_types
+    description: >
+      Calendar dates from 2020 to 2026, including
+      day of week, day type, and holiday information.
+
+    columns:
+      - name: date
+        description: Calendar date.
+        tests:
+          - not_null
+          - unique
+
+      - name: day_of_week
+        description: Day of the week.
+        tests:
+          - not_null
+
+      - name: day_type
+        description: Weekday, weekend, or holiday classification.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['weekday', 'weekend', 'holiday']
+
+      - name: is_holiday
+        description: Indicates whether the date is a holiday.
+        tests:
+          - not_null
+
+      - name: holiday_type
+        description: Actual, observed, or no holiday.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['actual', 'observed', 'none']
