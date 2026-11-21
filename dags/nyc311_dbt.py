@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pendulum
 from airflow.timetables.trigger import CronTriggerTimetable
-from cosmos import DbtDag, ExecutionConfig, ExecutionMode, ProfileConfig, ProjectConfig
+from cosmos import DbtDag, ExecutionConfig, ExecutionMode, ProfileConfig, ProjectConfig, RenderConfig
 
 NYC_TZ = "America/New_York"
 IMAGE_DBT_PROJECT = Path("/usr/local/airflow/dbt")
@@ -81,6 +81,10 @@ nyc311_dbt = DbtDag(
         execution_mode=ExecutionMode.LOCAL,
         dbt_executable_path=DBT_EXECUTABLE,
     ),
+    # Tests that ref() several models (e.g. tests/assert_*.sql) run as their own
+    # task once every parent is built. Without this, Cosmos runs them inside the
+    # first parent's test task, before the other parents exist, and they fail.
+    render_config=RenderConfig(should_detach_multiple_parents_tests=True),
     # 09:00 New York time, an hour after nyc311_ingest.
     schedule=CronTriggerTimetable("0 9 * * *", timezone=NYC_TZ),
     start_date=pendulum.datetime(2026, 11, 1, tz=NYC_TZ),
