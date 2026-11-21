@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: dim_complaint_type
+    description: One row per complaint type with category, agency and benchmarks. Used for dashboard filters.
+    columns:
+      - name: complaint_type
+        tests:
+          - unique
+          - not_null
+      - name: complaint_category
+        tests:
+          - not_null
+      - name: agency
+      - name: n_requests
+        description: Requests since history_start_date.
+      - name: p50_resolution_hours
+      - name: p90_resolution_hours
+      - name: open_rate
+      - name: is_structurally_open
+      - name: volume_rank
+        description: 1 = most requests.
+      - name: is_focus_type
+        description: volume_rank <= focus_type_count (top 20 by default).

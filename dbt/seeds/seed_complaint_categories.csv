@@ -1,0 +1,191 @@
+complaint_type,category,agency
+Animal Facility - No Permit,Animals & Pests,DOHMH
+Animal in a Park,Animals & Pests,DPR
+Animal-Abuse,Animals & Pests,NYPD
+Dead Animal,Animals & Pests,DSNY
+Harboring Bees/Wasps,Animals & Pests,DOHMH
+Illegal Animal Kept as Pet,Animals & Pests,DOHMH
+Illegal Animal Sold,Animals & Pests,DOHMH
+Mosquitoes,Animals & Pests,DOHMH
+Pet Sale,Animals & Pests,DOHMH
+Rodent,Animals & Pests,DOHMH
+Standing Water,Animals & Pests,DOHMH
+Unleashed Dog,Animals & Pests,DOHMH
+Unsanitary Animal Facility,Animals & Pests,DOHMH
+Unsanitary Animal Pvt Property,Animals & Pests,DOHMH
+Unsanitary Pigeon Condition,Animals & Pests,DOHMH
+AHV Inspection Unit,Buildings & Construction,DOB
+BEST/Site Safety,Buildings & Construction,DOB
+Boilers,Buildings & Construction,DOB
+Borough Office,Buildings & Construction,DOB
+Building Marshal's Office,Buildings & Construction,DOB
+Building/Use,Buildings & Construction,DOB
+Cranes and Derricks,Buildings & Construction,DOB
+Dept of Investigations,Buildings & Construction,DOB
+Electrical,Buildings & Construction,DOB
+Elevator,Buildings & Construction,DOB
+Emergency Response Team (ERT),Buildings & Construction,DOB
+General Construction/Plumbing,Buildings & Construction,DOB
+Investigations and Discipline (IAD),Buildings & Construction,DOB
+Plumbing,Buildings & Construction,DOB
+Real Time Enforcement,Buildings & Construction,DOB
+Scaffold Safety,Buildings & Construction,DOB
+Special Natural Area District (SNAD),Buildings & Construction,DOB
+Special Operations,Buildings & Construction,DOB
+Special Projects Inspection Team (SPIT),Buildings & Construction,DOB
+Cannabis Retailer,Consumer & Business,OOS
+Consumer Complaint,Consumer & Business,DCWP
+Vendor Enforcement,Consumer & Business,DSNY
+Air Quality,Environment & Air,DEP
+Asbestos,Environment & Air,DOHMH
+Construction Lead Dust,Environment & Air,DOHMH
+Cooling Tower,Environment & Air,DOHMH
+Hazardous Material,Environment & Air,DEP
+Hazardous Materials,Environment & Air,DEP
+Indoor Air Quality,Environment & Air,DOHMH
+Mold,Environment & Air,DOHMH
+Oil or Gas Spill,Environment & Air,DSNY
+Radioactive Material,Environment & Air,DOHMH
+Smoking or Vaping,Environment & Air,DOHMH
+X-Ray Machine/Equipment,Environment & Air,DOHMH
+Beach/Pool/Sauna Complaint,Health & Food Safety,DOHMH
+Building Drinking Water Tank,Health & Food Safety,DOHMH
+Calorie Labeling,Health & Food Safety,DOHMH
+Day Care,Health & Food Safety,DOHMH
+Drinking Water,Health & Food Safety,DOHMH
+Food Establishment,Health & Food Safety,DOHMH
+Food Poisoning,Health & Food Safety,DOHMH
+Indoor Sewage,Health & Food Safety,DOHMH
+Lifeguard,Health & Food Safety,DOHMH
+Mobile Food Vendor,Health & Food Safety,DOHMH
+Non-Residential Heat,Health & Food Safety,DOHMH
+Tanning,Health & Food Safety,DOHMH
+Tattooing,Health & Food Safety,DOHMH
+Tobacco or Non-Tobacco Sale,Health & Food Safety,DOHMH
+Window Guard,Health & Food Safety,DOHMH
+Encampment,Homeless & Encampment,NYPD
+Homeless Person Assistance,Homeless & Encampment,DHS
+Panhandling,Homeless & Encampment,NYPD
+APPLIANCE,Housing,HPD
+DOOR/WINDOW,Housing,HPD
+ELECTRIC,Housing,HPD
+ELEVATOR,Housing,HPD
+FLOORING/STAIRS,Housing,HPD
+GENERAL,Housing,HPD
+HEAT/HOT WATER,Housing,HPD
+OUTSIDE BUILDING,Housing,HPD
+PAINT/PLASTER,Housing,HPD
+PLUMBING,Housing,HPD
+SAFETY,Housing,HPD
+UNSANITARY CONDITION,Housing,HPD
+WATER LEAK,Housing,HPD
+Noise,Noise,DEP
+Noise - Commercial,Noise,NYPD
+Noise - Helicopter,Noise,EDC
+Noise - House of Worship,Noise,NYPD
+Noise - Park,Noise,NYPD
+Noise - Residential,Noise,NYPD
+Noise - Street/Sidewalk,Noise,NYPD
+Noise - Vehicle,Noise,NYPD
+DSNY Internal,Other,DSNY
+Incorrect Data,Other,DSNY
+LinkNYC,Other,OTI
+Public Payphone Complaint,Other,OTI
+Abandoned Bike,Parking & Vehicles,DSNY
+Abandoned Vehicle,Parking & Vehicles,NYPD
+Bike Rack,Parking & Vehicles,DOT
+Bike/Roller/Skate,Parking & Vehicles,NYPD
+Blocked Driveway,Parking & Vehicles,NYPD
+Broken Parking Meter,Parking & Vehicles,DOT
+Derelict Vehicles,Parking & Vehicles,DSNY
+E-Scooter,Parking & Vehicles,DOT
+Illegal Parking,Parking & Vehicles,NYPD
+Municipal Parking Facility,Parking & Vehicles,DOT
+Disorderly Youth,Public Safety & Quality of Life,NYPD
+Drinking,Public Safety & Quality of Life,NYPD
+Drug Activity,Public Safety & Quality of Life,NYPD
+Illegal Fireworks,Public Safety & Quality of Life,NYPD
+Non-Emergency Police Matter,Public Safety & Quality of Life,NYPD
+Squeegee,Public Safety & Quality of Life,NYPD
+Traffic,Public Safety & Quality of Life,NYPD
+Urinating in Public,Public Safety & Quality of Life,NYPD
+Commercial Disposal Complaint,Sanitation,DSNY
+Dirty Condition,Sanitation,DSNY
+Dumpster Complaint,Sanitation,DSNY
+Graffiti,Sanitation,DSNY
+Illegal Dumping,Sanitation,DSNY
+Illegal Posting,Sanitation,DSNY
+Institution Disposal Complaint,Sanitation,DSNY
+Litter Basket Complaint,Sanitation,DSNY
+Litter Basket Request,Sanitation,DSNY
+Lot Condition,Sanitation,DSNY
+Missed Collection,Sanitation,DSNY
+Obstruction,Sanitation,DSNY
+Posting Advertisement,Sanitation,NYPD
+Recycling Basket Complaint,Sanitation,DSNY
+Residential Disposal Complaint,Sanitation,DSNY
+Sanitation Worker or Vehicle Complaint,Sanitation,DSNY
+Snow or Ice,Sanitation,DSNY
+Transfer Station Complaint,Sanitation,DSNY
+Bench,Streets & Sidewalks,DOT
+Bridge Condition,Streets & Sidewalks,DOT
+Building Condition,Streets & Sidewalks,DOT
+Bus Stop Shelter Complaint,Streets & Sidewalks,DOT
+Bus Stop Shelter Placement,Streets & Sidewalks,DOT
+Curb Condition,Streets & Sidewalks,DOT
+DEP Highway Condition,Streets & Sidewalks,DOT
+DEP Sidewalk Condition,Streets & Sidewalks,DOT
+DEP Street Condition,Streets & Sidewalks,DOT
+Ferry Complaint,Streets & Sidewalks,DOT
+Ferry Inquiry,Streets & Sidewalks,DOT
+Highway Condition,Streets & Sidewalks,DOT
+Highway Sign - Damaged,Streets & Sidewalks,DOT
+Highway Sign - Dangling,Streets & Sidewalks,DOT
+Highway Sign - Missing,Streets & Sidewalks,DOT
+Leaning Bar,Streets & Sidewalks,DOT
+Outdoor Dining,Streets & Sidewalks,DOT
+Public Toilet,Streets & Sidewalks,DOT
+Sidewalk Condition,Streets & Sidewalks,DOT
+Traffic Signal Condition,Streets & Sidewalks,DOT
+Tunnel Condition,Streets & Sidewalks,DOT
+Wayfinding,Streets & Sidewalks,DOT
+FHV Licensee Complaint,Taxi & For-Hire Vehicles,TLC
+For Hire Vehicle Complaint,Taxi & For-Hire Vehicles,TLC
+For Hire Vehicle Report,Taxi & For-Hire Vehicles,TLC
+Found Property,Taxi & For-Hire Vehicles,TLC
+Green Taxi Complaint,Taxi & For-Hire Vehicles,TLC
+Green Taxi Report,Taxi & For-Hire Vehicles,TLC
+Lost Property,Taxi & For-Hire Vehicles,TLC
+Taxi Complaint,Taxi & For-Hire Vehicles,TLC
+Taxi Compliment,Taxi & For-Hire Vehicles,TLC
+Taxi Licensee Complaint,Taxi & For-Hire Vehicles,TLC
+Taxi Report,Taxi & For-Hire Vehicles,TLC
+Damaged Tree,Trees & Parks,DPR
+Dead/Dying Tree,Trees & Parks,DPR
+Illegal Tree Damage,Trees & Parks,DPR
+Maintenance or Facility,Trees & Parks,DPR
+New Tree Request,Trees & Parks,DPR
+Overgrown Tree/Branches,Trees & Parks,DPR
+Poison Ivy,Trees & Parks,DOHMH
+Root/Sewer/Sidewalk Condition,Trees & Parks,DPR
+Street Condition,Streets & Sidewalks,DOT
+Street Light Condition,Streets & Sidewalks,DOT
+Street Sign - Damaged,Streets & Sidewalks,DOT
+Street Sign - Dangling,Streets & Sidewalks,DOT
+Street Sign - Missing,Streets & Sidewalks,DOT
+Street Sweeping Complaint,Sanitation,DSNY
+Uprooted Stump,Trees & Parks,DPR
+Violation of Park Rules,Trees & Parks,DPR
+Wood Pile Remaining,Trees & Parks,DPR
+Dry Weather Discharge,Water & Sewer,DEP
+Green Infrastructure,Water & Sewer,DEP
+Industrial Waste,Water & Sewer,DEP
+Lead,Water & Sewer,DEP
+Plant,Water & Sewer,DEP
+Sewer,Water & Sewer,DEP
+Sewer Maintenance,Water & Sewer,DEP
+Waste Water Treatment Plant,Water & Sewer,DEP
+Water Conservation,Water & Sewer,DEP
+Water Maintenance,Water & Sewer,DEP
+Water Quality,Water & Sewer,DEP
+Water System,Water & Sewer,DEP

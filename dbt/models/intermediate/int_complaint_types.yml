@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: int_complaint_types
+    description: >
+      One row per complaint type: every type in seed_complaint_categories plus any
+      new type that appears in the data. Adds volume since history_start_date.
+      dim_complaint_type is built from this so marts don't read the seed directly.
+    columns:
+      - name: complaint_type
+        tests:
+          - unique
+          - not_null
+      - name: complaint_category
+        description: From the seed; 'Uncategorized' if the type isn't in the seed yet.
+        tests:
+          - not_null
+      - name: agency
+        description: Main agency from the seed; for new types, the most common agency in the data.
+      - name: n_requests
+        description: Requests since history_start_date (0 if the type has no data).
+      - name: is_in_seed
+        description: False means a new type showed up and should be added to the seed.
