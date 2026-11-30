@@ -117,3 +117,29 @@
     select * except (request_id)
     from {{ ref('ml_closing_training') }}
 {% endmacro %}
+
+
+{#
+    Alternative closing-time models, trained only for the model comparison
+    (ml_model_comparison): same training rows and features as the boosted
+    tree, so the comparison is fair.
+#}
+{% macro train_closing_alternative(model_type, name) %}
+    create or replace model {{ ml_model_name(name) }}
+    options (
+        model_type               = '{{ model_type }}',
+        input_label_cols         = ['log_resolution_hours'],
+        data_split_method        = 'RANDOM',
+        data_split_eval_fraction = 0.2
+        {%- if model_type == 'RANDOM_FOREST_REGRESSOR' %},
+        num_parallel_tree        = 30,
+        max_tree_depth           = 8,
+        subsample                = 0.8,
+        tree_method              = 'HIST'
+        {%- elif model_type == 'LINEAR_REG' %},
+        l2_reg                   = 1.0
+        {%- endif %}
+    ) as
+    select * except (request_id)
+    from {{ ref('ml_closing_training') }}
+{% endmacro %}

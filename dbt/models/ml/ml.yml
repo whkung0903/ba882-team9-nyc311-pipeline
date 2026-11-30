@@ -58,6 +58,25 @@ models:
       - name: naive_count
         description: Simple guess for comparison - the count on the same weekday in the last week the model saw.
 
+  - name: ml_model_comparison
+    description: Chosen models vs the alternatives we tested, scored the same way on unseen data. Builds only with --vars '{ml_compare_models true}' (trains linear regression and random forest).
+    columns:
+      - name: task
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Closing time', 'Complaint spikes']
+      - name: chosen
+        description: The model we use.
+      - name: within_2x
+        description: Closing time - share predicted within 2x of the real time (higher is better).
+      - name: typical_miss
+        description: Closing time - typical error as a factor (lower is better).
+      - name: typical_miss_pct
+        description: Complaint spikes - average gap from the actual daily count, as a share of it (lower is better).
+      - name: training_seconds
+        description: BigQuery training time (closing-time models only).
+
   - name: ml_closing_training
     description: Cleanly closed requests (old enough to have closed) used to train the closing-time model. Features are only things known at creation time.
     columns:

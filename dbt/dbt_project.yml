@@ -65,6 +65,9 @@ vars:
   ml_warning_days: 30
   # backtest of the frequency model: hide the last N days from it, then check its forecast
   ml_backtest_days: 14
+  # build ml_model_comparison (trains 2 extra models; run on demand, not daily):
+  #   dbt build -s ml_model_comparison --vars '{ml_compare_models: true}'
+  ml_compare_models: false
 
 seeds:
   nyc311:
