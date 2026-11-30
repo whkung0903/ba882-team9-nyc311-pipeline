@@ -56,8 +56,9 @@ vars:
   # closing-time model: share of eligible closed requests used for training.
   # 0.25 of ~1.2M = ~300k rows: plenty for 11 features, and training fits the query timeout
   ml_closing_sample_rate: 0.25
-  # warn when a request takes this many times longer than the model predicts...
-  ml_slow_ratio: 3
+  # warn when a request is this many typical model errors (RMSE, log scale) slower than predicted.
+  # The model is typically off by ~2x, so 2.5 errors ~ 12x slower; HIGH = one more error on top
+  ml_slow_z: 2.5
   # ...and at least this many hours longer, so 10-minute jobs taking 30 minutes don't count
   ml_slow_min_extra_hours: 24
   # ml_warnings covers the last N days up to the as-of date

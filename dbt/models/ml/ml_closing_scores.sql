@@ -62,18 +62,41 @@ compared as (
 
     select
         * except (predicted_log_resolution_hours),
+        predicted_log_resolution_hours                                  as predicted_log_hours,
         round(greatest(exp(predicted_log_resolution_hours) - 1, 0), 1) as predicted_hours
     from predicted
+
+),
+
+-- typical model error (RMSE on the log scale, from the 20% held-out split).
+-- A request is unusual when it is several typical errors slower than predicted.
+model_error as (
+
+    select sqrt(mean_squared_error) as rmse_log
+    from ml.evaluate(model {{ ml_model_name('closing_time_model') }})
+
+),
+
+residuals as (
+
+    select
+        c.*,
+        round(ln(1 + c.observed_hours) - c.predicted_log_hours, 3)                as log_residual,
+        round(safe_divide(ln(1 + c.observed_hours) - c.predicted_log_hours, e.rmse_log), 2) as residual_z
+    from compared c
+    cross join model_error e
 
 )
 
 select
-    *,
+    * except (predicted_log_hours),
     round(safe_divide(observed_hours, greatest(predicted_hours, 0.5)), 2) as slowness_ratio,
     round(observed_hours - predicted_hours, 1)                           as extra_hours,
-    (
-        safe_divide(observed_hours, greatest(predicted_hours, 0.5)) >= {{ var('ml_slow_ratio') }}
-        and observed_hours - predicted_hours >= {{ var('ml_slow_min_extra_hours') }}
+    coalesce(
+        residual_z >= {{ var('ml_slow_z') }}
+        and observed_hours - predicted_hours >= {{ var('ml_slow_min_extra_hours') }},
+        false
     )                                                                     as is_ml_alert,
+    if(residual_z >= {{ var('ml_slow_z') }} + 1, 'HIGH', 'MEDIUM')        as severity,
     coalesce(observed_hours > type_p90_hours, false)                     as rule_over_p90_flag
-from compared
+from residuals

@@ -66,8 +66,14 @@ models:
         description: Model prediction, back on the hours scale.
       - name: slowness_ratio
         description: observed_hours / predicted_hours (predicted floored at 0.5 h).
+      - name: log_residual
+        description: ln(1 + observed_hours) - predicted log hours.
+      - name: residual_z
+        description: log_residual / model RMSE (from ML.EVALUATE) - how many typical errors slower than predicted.
       - name: is_ml_alert
-        description: slowness_ratio >= ml_slow_ratio and at least ml_slow_min_extra_hours over the prediction.
+        description: residual_z >= ml_slow_z and at least ml_slow_min_extra_hours over the prediction.
+      - name: severity
+        description: HIGH when residual_z >= ml_slow_z + 1, else MEDIUM.
       - name: rule_over_p90_flag
         description: Simple rule for comparison - slower than the type's p90.
 

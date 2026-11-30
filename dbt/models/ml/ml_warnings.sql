@@ -2,8 +2,9 @@
 -- ml_warning_days up to the as-of date.
 --   COMPLAINT_SPIKE : a borough x complaint type had far more requests than
 --                     the ARIMA_PLUS model expected that day
---   SLOW_CLOSE      : a closed request took >= ml_slow_ratio x its predicted time
---   RUNNING_LATE    : an open request is already >= ml_slow_ratio x its predicted time
+--   SLOW_CLOSE      : a closed request took far longer than predicted
+--   RUNNING_LATE    : an open request is already far past its predicted time
+--                     ("far" = residual >= ml_slow_z typical model errors, log scale)
 -- also_flagged_by_rule shows whether the simple rule (3x weekday median /
 -- over type p90) caught it too.
 
@@ -55,10 +56,7 @@ slow_requests as (
         'hours to close'                          as unit,
         slowness_ratio                            as ratio,
         rule_over_p90_flag                        as also_flagged_by_rule,
-        case
-            when slowness_ratio >= 2 * {{ var('ml_slow_ratio') }} then 'HIGH'
-            else 'MEDIUM'
-        end                                       as severity,
+        severity,
         format(
             '%s request %s after %.0f h (expected about %.0f h)',
             complaint_type,
