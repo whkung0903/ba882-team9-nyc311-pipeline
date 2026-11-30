@@ -1,0 +1,99 @@
+version: 2
+
+# BigQuery ML anomaly detection (owner: Parthvi, with Grace).
+# Each *_anomalies / *_scores model retrains its BQML model in a pre-hook
+# (see macros/ml_models.sql); the model objects sit in the same dataset:
+#   freq_arima_model   (ARIMA_PLUS, one series per borough x complaint type)
+#   closing_time_model (BOOSTED_TREE_REGRESSOR on log(1 + resolution hours))
+# Run just this folder with: dbt build -s tag:ml   (or +ml_warnings)
+
+models:
+  - name: ml_freq_training
+    description: Daily request counts per borough x complaint type used to train the ARIMA_PLUS frequency model. Busy series only (avg >= ml_min_avg_daily a day), UNSPECIFIED borough excluded.
+    columns:
+      - name: series_id
+        description: "'BOROUGH | complaint type'; one time series each."
+        tests: [not_null]
+      - name: complaint_date
+        tests: [not_null]
+      - name: complaint_count
+        tests: [not_null]
+
+  - name: ml_freq_anomalies
+    description: Every training day scored by the ARIMA_PLUS model, next to the rule-based alert from fct_daily_alerts.
+    columns:
+      - name: expected_count
+        description: Midpoint of the model's expected range for that day.
+      - name: lower_bound
+      - name: upper_bound
+      - name: anomaly_probability
+        description: How unusual the day is according to the model (0-1).
+      - name: is_anomaly
+        description: anomaly_probability above ml_anomaly_prob_threshold.
+      - name: direction
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['SPIKE', 'DROP', 'NORMAL']
+      - name: is_ml_alert
+        description: SPIKE with at least ml_min_spike_count requests.
+      - name: rule_alert_flag
+        description: alert_flag from fct_daily_alerts (3x weekday median rule).
+      - name: agreement
+        description: BOTH / ML_ONLY / RULE_ONLY / NEITHER - which method flags the day.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['BOTH', 'ML_ONLY', 'RULE_ONLY', 'NEITHER']
+
+  - name: ml_closing_training
+    description: Cleanly closed requests (old enough to have closed) used to train the closing-time model. Features are only things known at creation time.
+    columns:
+      - name: request_id
+        tests: [unique, not_null]
+      - name: log_resolution_hours
+        description: ln(1 + resolution_hours), the model's label.
+        tests: [not_null]
+
+  - name: ml_closing_scores
+    description: Requests from the last ml_warning_days with predicted vs observed closing time. Open requests use their age so far.
+    columns:
+      - name: request_id
+        tests: [unique, not_null]
+      - name: observed_hours
+        description: Resolution hours if closed by the as-of day, otherwise age at the end of the as-of day.
+      - name: predicted_hours
+        description: Model prediction, back on the hours scale.
+      - name: slowness_ratio
+        description: observed_hours / predicted_hours (predicted floored at 0.5 h).
+      - name: is_ml_alert
+        description: slowness_ratio >= ml_slow_ratio and at least ml_slow_min_extra_hours over the prediction.
+      - name: rule_over_p90_flag
+        description: Simple rule for comparison - slower than the type's p90.
+
+  - name: ml_closing_evaluation
+    description: ML.EVALUATE metrics of closing_time_model on its held-out 20% (log scale).
+
+  - name: ml_closing_feature_importance
+    description: ML.GLOBAL_EXPLAIN attribution per feature for closing_time_model.
+
+  - name: ml_warnings
+    description: Dashboard Warning section - ML warnings (complaint spikes, slow closes, requests running late) in the last ml_warning_days.
+    columns:
+      - name: warning_date
+        tests: [not_null]
+      - name: warning_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['COMPLAINT_SPIKE', 'SLOW_CLOSE', 'RUNNING_LATE']
+      - name: severity
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'MEDIUM']
+      - name: also_flagged_by_rule
+        description: Whether the simple rule-based check flags it too.
+      - name: message
+        description: One-line, human-readable warning for the dashboard.
