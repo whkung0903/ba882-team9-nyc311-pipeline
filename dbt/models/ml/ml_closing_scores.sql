@@ -36,6 +36,8 @@ to_score as (
         created_date,
         as_of_date,
         incident_address,
+        latitude,
+        longitude,
         is_open_as_of,
         type_p90_hours,
         if(
