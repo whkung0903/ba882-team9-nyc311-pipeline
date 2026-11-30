@@ -53,8 +53,9 @@ vars:
   ml_anomaly_prob_threshold: 0.99
   # and only warn about spikes with at least this many requests (same idea as min_alert_count)
   ml_min_spike_count: 5
-  # closing-time model: share of eligible closed requests used for training (1.0 = all)
-  ml_closing_sample_rate: 1.0
+  # closing-time model: share of eligible closed requests used for training.
+  # 0.25 of ~1.2M = ~300k rows: plenty for 11 features, and training fits the query timeout
+  ml_closing_sample_rate: 0.25
   # warn when a request takes this many times longer than the model predicts...
   ml_slow_ratio: 3
   # ...and at least this many hours longer, so 10-minute jobs taking 30 minutes don't count

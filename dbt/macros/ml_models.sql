@@ -76,7 +76,7 @@
         data_split_eval_fraction  = 0.2,
         booster_type              = 'GBTREE',
         tree_method               = 'HIST',
-        max_iterations            = 50,
+        max_iterations            = 30,
         early_stop                = true,
         min_rel_progress          = 0.005,
         learn_rate                = 0.1,
