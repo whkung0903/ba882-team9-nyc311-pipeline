@@ -11,6 +11,8 @@ The ML step finds two kinds of unusual activity in NYC 311 data and writes them 
 
 Everything runs inside BigQuery (BigQuery ML) and is built by dbt, just like the rest of our pipeline. No extra tools, servers or accounts are needed.
 
+We also check both models on data they never saw, and compare them with simpler models and the alternatives we tested (see [How accurate are they?](#how-accurate-are-they) and [Why these models](#why-these-models-and-not-others)). The results are shown in the Streamlit dashboard (branch `parthvi/dashboard`, see [Dashboard](#dashboard)).
+
 **Headline results (last 30 days):** 200 complaint spikes flagged (27 HIGH). The closing-time model explains 79% of the variation in closing time (R² 0.79) and is typically off by about 2x.
 
 ```mermaid
@@ -44,13 +46,15 @@ All ML code is in the dbt project, and all ML tables land in one BigQuery datase
 | `models/ml/ml_closing_scores.sql` | Trains the closing-time model, scores recent requests |
 | `models/ml/ml_closing_evaluation.sql` | Accuracy of the closing-time model |
 | `models/ml/ml_closing_feature_importance.sql` | Which inputs matter most |
+| `models/ml/ml_freq_backtest.sql` | Accuracy check of the spike model on 14 hidden days |
+| `models/ml/ml_model_comparison.sql` | Chosen models vs. the alternatives we tested (built on request) |
 | `models/ml/ml_warnings.sql` | Final warning list for the dashboard |
 | `models/ml/ml.yml` | Column descriptions and data tests |
 | `macros/ml_models.sql` | The `CREATE MODEL` statements and the shared feature list |
 | `dbt_project.yml` | The `ml_*` settings (thresholds) |
 | `tests/assert_ml_freq_anomalies_unique.sql` | Checks one row per series per day |
 
-The two trained models are also saved in the same dataset: `freq_arima_model` and `closing_time_model`. Each is retrained every time its dbt model runs.
+The two trained models are also saved in the same dataset: `freq_arima_model` and `closing_time_model`. Each is retrained every time its dbt model runs. The accuracy checks add `freq_arima_backtest`, and the comparison adds `closing_linear_model` and `closing_forest_model`.
 
 ## Model 1: complaint spikes (ARIMA_PLUS)
 
@@ -124,6 +128,8 @@ The closing-time model predicts how many hours each request should take to close
 - `predicted_hours`, `slowness_ratio` (observed ÷ predicted), `extra_hours`, `residual_z`.
 - `is_ml_alert` and `severity`.
 - `rule_over_p90_flag`: the simple rule for comparison, slower than 90% of past requests of that type.
+- `type_p50_hours`: the typical (median) time for the type, used as the simple guess in accuracy checks.
+- `latitude`, `longitude`: where the request is, for the dashboard map.
 
 ## The warnings table (what the dashboard reads)
 
@@ -148,6 +154,37 @@ The closing-time model predicts how many hours each request should take to close
 | `reporting_cutoff_date` | The latest complete day the warnings cover |
 
 **ML vs. simple rules.** Both scored tables keep the old rule's flag next to the model's. This lets the dashboard and the presentation show where the model agrees with the rule, and what it catches that the rule misses (and the other way round).
+
+## How accurate are they?
+
+Both models are checked on data they never saw, against a simple guess. If a model can't beat the simple guess, it isn't worth using.
+
+| Model | How we test it | Compared with | Measure |
+| --- | --- | --- | --- |
+| Spike model (ARIMA_PLUS) | A copy is trained **without the last 14 days**, then forecasts them (`ml_freq_backtest`) | "Same weekday last week" | **Typical miss %**: average gap from the real daily count (lower is better); also the share of days inside its 95% range (should be ~95%) |
+| Closing-time model (boosted tree) | Scored on **requests from the last 30 days**, created after its training window | "Typical time for that complaint type" | **Within 2x**: share of requests predicted within 2x of the real time (higher is better); R² on its 20% held-out split |
+
+Fill in after the build: spike model typical miss __ % vs. __ % for the simple guess, __ % of days inside its range; closing-time model __ % within 2x vs. __ % for the simple guess.
+
+## Why these models (and not others)
+
+We picked each model for the shape of its problem, then tested the main alternatives on the same data (`ml_model_comparison`; the dashboard's "How it works" tab draws it).
+
+**Complaint spikes are a time-series problem.** Each borough × complaint type is a daily count with a trend, a weekly rhythm and holidays. ARIMA_PLUS models exactly those parts, handles hundreds of series at once, and gives an expected *range*, which is what turns "unusual" into a rule.
+
+**Closing time is a table-prediction problem.** It depends on combinations of categories (the same complaint is fast for one agency, slow for another). Boosted trees learn such combinations well, take text categories directly, and show which inputs matter.
+
+| Alternative | Tested? | Why we didn't pick it |
+| --- | --- | --- |
+| Linear regression | Yes | Treats each input separately, so it misses combinations like "slow *for this agency*". |
+| Random forest | Yes | Also many trees, but built independently; boosted trees learn from each other's mistakes, which usually helps on data like ours. |
+| Same weekday last week / 4-week average | Yes | Easy, but no trend, holidays or range, so it can't tell a real spike from noise. |
+| Neural network (DNN) | No | Needs more data and tuning, costs more in BigQuery, hard to explain. |
+| Prophet / LSTM | No | Not available in BigQuery; would need a separate server. ARIMA_PLUS gives the same trend + weekly + holiday split in SQL. |
+| Isolation forest / k-means | No | Flag strange rows but don't say what "normal" is, so a warning can't say "48 vs. 12 expected". |
+| AutoML | No | Expensive and slow for a class budget, and a black box. |
+
+Fill in after the comparison build: within 2x for boosted tree __ %, random forest __ %, linear regression __ %, typical time __ %; typical miss for ARIMA_PLUS __ %, 4-week average __ %, last week __ %.
 
 ## Results and what we tuned
 
@@ -204,7 +241,13 @@ Anyone on the team can build the ML tables into their own dev datasets from Clou
    dbt build -s +ml_warnings ml_closing_evaluation ml_closing_feature_importance
    ```
 
-4. Look at the results:
+4. Optional, once: build the model comparison (trains linear regression and random forest, a few minutes):
+
+   ```bash
+   dbt build -s ml_model_comparison --vars '{ml_compare_models: true}'
+   ```
+
+5. Look at the results:
 
    ```bash
    bq query --use_legacy_sql=false 'select warning_type, severity, count(*) n from `ba882-team9-fall26.dev_<yourname>_ml.ml_warnings` group by 1,2 order by 1,2'
@@ -221,6 +264,8 @@ Anyone on the team can build the ML tables into their own dev datasets from Clou
 | `ml_slow_z` | 2.5 | How many typical errors slower than predicted before a warning |
 | `ml_slow_min_extra_hours` | 24 | Minimum hours late before a warning |
 | `ml_warning_days` | 30 | How many days back the warnings go |
+| `ml_backtest_days` | 14 | Days hidden from the spike model for its accuracy check |
+| `ml_compare_models` | false | Set to true to build `ml_model_comparison` (trains 2 extra models) |
 
 **Problems we hit, and the fix**
 
@@ -230,6 +275,23 @@ Anyone on the team can build the ML tables into their own dev datasets from Clou
 | `Job timed out after 5 min` on `ml_closing_scores` | Training on 1.2M rows was too slow for the 5-minute query limit | Train on a 25% sample; query limit raised to 15 min (`DBT_TIMEOUT_SECONDS`) |
 | `Not found: Table ... fct_hotspots` (or `fct_overdue_requests`, `fct_agency_daily_flow`) | Tests for marts that weren't built in your dev datasets | Harmless for ML. A full `dbt build` clears them |
 | dbt queries the wrong project | Cloud Shell started in your personal project | Step 1 above |
+
+## Dashboard
+
+The Streamlit app is in `dashboard/` on branch `parthvi/dashboard` (built on this branch). It reads the ML tables and has four tabs:
+
+- **Overview:** headline counts, clickable warnings-by-day and by-borough charts, a map, top complaint types.
+- **Complaint spikes:** clickable heatmap, the series with the model's normal range and a sensitivity slider, what ARIMA_PLUS learned (trend and weekly rhythm), and the 14-day backtest.
+- **Slow requests:** predicted vs. actual scatter with a movable warning line, and a "Try it" predictor that asks the real model how long a request should take.
+- **How it works:** pipeline, the two models (what, why, accuracy), the model comparison, what drives closing time.
+
+Run it from Cloud Shell (Web Preview, port 8080):
+
+```bash
+pip install -r dashboard/requirements.txt
+export GCP_PROJECT=ba882-team9-fall26 ML_DATASET=dev_<yourname>_ml
+streamlit run dashboard/app.py --server.port 8080 --server.enableCORS false --server.enableXsrfProtection false
+```
 
 ## Before merging into main
 
@@ -242,6 +304,7 @@ The branch is ready for review; three things change for the whole team once it i
 **Next steps**
 
 - [ ] Record the warning counts after the `ml_slow_z` = 2.5 change
+- [ ] Build `ml_freq_backtest` and `ml_model_comparison`, then fill in the accuracy blanks above
 - [ ] Open the pull request from `parthvi/ml` into `main` for Grace to review
 - [ ] Build the Streamlit Warning page on `ml_warnings` (Parthvi and Grace)
 - [ ] Add model choice, accuracy, tuning and the drift finding to the 12/8 slides
@@ -263,3 +326,6 @@ The branch is ready for review; three things change for the whole team once it i
 | p90 | The time within which 90% of past requests of a type closed |
 | Seasonal drift | Patterns change with the season, so a model trained in summer misjudges winter |
 | Pre-hook | SQL that dbt runs just before building a model; here it retrains the BQML model |
+| Backtest | Hide recent data from a model, let it predict, then compare with what really happened |
+| Baseline / simple guess | A no-ML prediction (e.g. "same as last week") a model must beat to be worth using |
+| Typical miss % | Average gap between prediction and the real count, as a share of the real count |
