@@ -63,6 +63,8 @@ vars:
   ml_slow_min_extra_hours: 24
   # ml_warnings covers the last N days up to the as-of date
   ml_warning_days: 30
+  # backtest of the frequency model: hide the last N days from it, then check its forecast
+  ml_backtest_days: 14
 
 seeds:
   nyc311:

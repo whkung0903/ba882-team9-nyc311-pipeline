@@ -46,6 +46,18 @@ models:
               arguments:
                 values: ['BOTH', 'ML_ONLY', 'RULE_ONLY', 'NEITHER']
 
+  - name: ml_freq_backtest
+    description: Accuracy check of the frequency model. A copy of the model is trained without the last ml_backtest_days days, then forecasts them; compared with the actual counts and a simple "same weekday last week" guess.
+    columns:
+      - name: actual_count
+        tests: [not_null]
+      - name: forecast_count
+        description: What the backtest model expected for the held-out day.
+      - name: inside_range
+        description: Actual count fell inside the model's 95% range.
+      - name: naive_count
+        description: Simple guess for comparison - the count on the same weekday in the last week the model saw.
+
   - name: ml_closing_training
     description: Cleanly closed requests (old enough to have closed) used to train the closing-time model. Features are only things known at creation time.
     columns:
@@ -76,6 +88,8 @@ models:
         description: HIGH when residual_z >= ml_slow_z + 1, else MEDIUM.
       - name: rule_over_p90_flag
         description: Simple rule for comparison - slower than the type's p90.
+      - name: type_p50_hours
+        description: Typical (median) closing time of the type - the simple guess the model is compared with.
 
   - name: ml_closing_evaluation
     description: ML.EVALUATE metrics of closing_time_model on its held-out 20% (log scale).
