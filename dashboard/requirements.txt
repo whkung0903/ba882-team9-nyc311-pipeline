@@ -1,0 +1,6 @@
+# Streamlit dashboard only (separate from the Astro image's requirements.txt)
+streamlit>=1.46
+altair>=5
+pandas>=2
+google-cloud-bigquery>=3.20
+db-dtypes>=1.2

@@ -17,7 +17,7 @@ NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
 - **Transformation:** dbt (`dbt/`), run on Astro by the `nyc311_dbt` DAG (Cosmos, daily 09:00 NYC time)
-- **Dashboard:** Streamlit (`dashboard/`, coming)
+- **Dashboard:** Streamlit (`dashboard/`)
 
 ### Why two extraction streams
 
@@ -47,7 +47,7 @@ dags/nyc311_ingest.py      Airflow DAG: extract → GCS → BigQuery (per stream
 dags/nyc311_dbt.py         Airflow DAG: runs and tests every dbt model (Cosmos)
 include/nyc311/            API client, small-t transform, GCS + BigQuery helpers
 dbt/                       dbt project (sources, staging, intermediate, marts, ml)
-dashboard/                 Streamlit app (to come)
+dashboard/                 Streamlit app (Warnings page; see dashboard/README.md)
 docs/erd.md                Data model and open questions
 docs/eda-guide.md          How to explore the data in BigQuery
 docs/ml-anomaly-detection.md  How the ML anomaly models work (plain-language guide)
