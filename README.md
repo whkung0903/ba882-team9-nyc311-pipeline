@@ -50,6 +50,7 @@ dbt/                       dbt project (sources, staging, intermediate, marts, m
 dashboard/                 Streamlit app (to come)
 docs/erd.md                Data model and open questions
 docs/eda-guide.md          How to explore the data in BigQuery
+docs/ml-anomaly-detection.md  How the ML anomaly models work (plain-language guide)
 scripts/load_history.py    One-off historical load without Airflow
 tests/                     Airflow DAG integrity tests
 .env.example               Environment variable template
@@ -100,6 +101,8 @@ Two BigQuery ML models, trained and scored by dbt (pre-hooks in `dbt/macros/ml_m
 |---|---|---|
 | `freq_arima_model` | `ARIMA_PLUS`, one series per borough x complaint type | days with far more requests than expected (`ml_freq_anomalies`) |
 | `closing_time_model` | `BOOSTED_TREE_REGRESSOR` on log(1 + resolution hours) | requests closing, or still open, far slower than predicted (≥ 2.5 typical model errors, ~12x) (`ml_closing_scores`) |
+
+Full plain-language guide: [docs/ml-anomaly-detection.md](docs/ml-anomaly-detection.md).
 
 `ml_warnings` combines both for the dashboard's Warning section and shows whether the simple rule (`fct_daily_alerts` / type p90) flags the same thing. Thresholds are `ml_*` vars in `dbt_project.yml`.
 
