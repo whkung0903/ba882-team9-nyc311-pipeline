@@ -448,6 +448,41 @@ with how_tab:
             st.caption(f"Share predicted within 2x of the real time (higher is better). "
                        f"Explains {float(evaluation['r2_score']):.0%} of the variation (R²).")
 
+    st.write("")
+    st.subheader("Why these models? We tested the alternatives")
+    try:
+        comp = data.load_model_comparison()
+    except Exception:
+        comp = None
+    if comp is None or comp.empty:
+        st.caption("Comparison not built yet: "
+                   "`dbt build -s ml_model_comparison --vars '{ml_compare_models: true}'`")
+    else:
+        st.caption("Every model scored the same way, on data it never saw. ✓ = the model we use.")
+        c1, c2 = st.columns(2, gap="large")
+        with c1:
+            st.altair_chart(charts.model_comparison(comp[comp["task"] == "Closing time"], "within_2x", ".0%",
+                                                    "Closing time: predicted within 2x (higher is better)"),
+                            width="stretch")
+        with c2:
+            st.altair_chart(charts.model_comparison(comp[comp["task"] == "Complaint spikes"], "typical_miss_pct", ".0%",
+                                                    "Daily counts: typical miss (lower is better)"),
+                            width="stretch")
+    with st.expander("Why not other models? (short answers)"):
+        st.markdown(
+            """
+| Model | Why we didn't pick it |
+| --- | --- |
+| **Linear regression** | Tested (chart above). Treats each input separately, so it misses combinations like "this complaint is slow *for this agency*". |
+| **Random forest** | Tested (chart above). Also many trees, but built independently; boosted trees learn from each other's mistakes, which usually helps on data like ours. |
+| **Neural network (DNN)** | Needs much more data and tuning, costs more in BigQuery, and is hard to explain to a class. |
+| **Simple averages / last week** | Tested (chart above). Easy, but no trend, holidays or range, so it can't tell a real spike from noise. |
+| **Prophet / LSTM** | Not in BigQuery: would need a separate server and code. ARIMA_PLUS gives the same trend + weekly + holiday split in SQL. |
+| **Isolation forest / k-means** | Flag "strange rows" but don't say what normal is, so a warning can't say "48 vs. 12 expected". |
+| **AutoML** | Expensive and slow for a class budget, and a black box. |
+            """
+        )
+
     if importance is not None:
         st.write("")
         left, right = st.columns(2, gap="large")

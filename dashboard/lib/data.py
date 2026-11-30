@@ -257,3 +257,8 @@ def predict_by_hour(row: dict) -> pd.DataFrame:
         """,
         params,
     )
+
+
+def load_model_comparison() -> pd.DataFrame:
+    """Chosen models vs the alternatives we tested (dbt model ml_model_comparison, built on request)."""
+    return _query(f"select * from {table('ml_model_comparison')}")

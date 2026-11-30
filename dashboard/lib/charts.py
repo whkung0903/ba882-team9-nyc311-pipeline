@@ -436,3 +436,23 @@ def compare_bars(items: list[tuple[str, float]], fmt: str = ".0%", colors: list[
     text = base.mark_text(align="left", dx=6, fontSize=14, fontWeight="bold", color="#191919").encode(
         text=alt.Text("value:Q", format=fmt))
     return _style((bars + text).properties(height=alt.Step(40)))
+
+
+def model_comparison(df: pd.DataFrame, metric: str, fmt: str, title: str) -> alt.Chart:
+    """One bar per model; the chosen model in orange, the alternatives in grey."""
+    d = df.dropna(subset=[metric]).copy()
+    d["label"] = np.where(d["chosen"], d["model"] + "  ✓", d["model"])
+    lower_better = metric != "within_2x"
+    order = list(d.sort_values(metric, ascending=lower_better)["label"])
+    top = float(d[metric].max()) * 1.3
+    base = alt.Chart(d).encode(
+        y=alt.Y("label:N", title=None, sort=order, axis=alt.Axis(domain=False, ticks=False, labelFontSize=13, labelLimit=240)),
+        x=alt.X(f"{metric}:Q", title=None, axis=None, scale=alt.Scale(domain=[0, top])),
+        tooltip=[alt.Tooltip("model:N", title="Model"), alt.Tooltip(f"{metric}:Q", title=title, format=fmt),
+                 alt.Tooltip("training_seconds:Q", title="Training time (s)", format=",.0f")],
+    )
+    bars = base.mark_bar(cornerRadiusEnd=4, height=24).encode(
+        color=alt.condition(alt.datum.chosen, alt.value(MODEL), alt.value("#bbbbbb")))
+    text = base.mark_text(align="left", dx=6, fontSize=13, fontWeight="bold", color="#191919").encode(
+        text=alt.Text(f"{metric}:Q", format=fmt))
+    return _style((bars + text).properties(height=alt.Step(38), title=title))
