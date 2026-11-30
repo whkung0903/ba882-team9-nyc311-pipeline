@@ -42,6 +42,35 @@
 
 
 {#
+    Backtest of the frequency model: the same ARIMA_PLUS setup, trained WITHOUT
+    the last ml_backtest_days days, so its forecast for those days can be
+    compared with what actually happened (ml_freq_backtest).
+#}
+{% macro train_freq_backtest_model() %}
+    create or replace model {{ ml_model_name('freq_arima_backtest') }}
+    options (
+        model_type                = 'ARIMA_PLUS',
+        time_series_timestamp_col = 'complaint_date',
+        time_series_data_col      = 'complaint_count',
+        time_series_id_col        = 'series_id',
+        data_frequency            = 'DAILY',
+        holiday_region            = 'US',
+        auto_arima                = true,
+        auto_arima_max_order      = 5,
+        horizon                   = {{ var('ml_backtest_days') }},
+        clean_spikes_and_dips     = true,
+        decompose_time_series     = true
+    ) as
+    select series_id, complaint_date, complaint_count
+    from {{ ref('ml_freq_training') }}
+    where complaint_date <= (
+        select date_sub(max(complaint_date), interval {{ var('ml_backtest_days') }} day)
+        from {{ ref('ml_freq_training') }}
+    )
+{% endmacro %}
+
+
+{#
     Features for the closing-time model: only what is known when a request is
     created. Used by both the training table and the scoring query so the two
     can never drift apart.

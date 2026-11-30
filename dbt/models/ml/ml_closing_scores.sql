@@ -17,7 +17,8 @@ with scope as (
         {{ cutoff }} as as_of_date,
         -- open on the as-of day = not closed yet, or closed after that day ended
         (not r.is_closed or r.closed_at >= datetime(date_add({{ cutoff }}, interval 1 day))) as is_open_as_of,
-        b.p90_resolution_hours as type_p90_hours
+        b.p90_resolution_hours as type_p90_hours,
+        b.p50_resolution_hours as type_p50_hours
     from {{ ref('int_requests_enriched') }} r
     left join {{ ref('int_type_benchmarks') }} b
         on r.complaint_type = b.complaint_type
@@ -40,6 +41,7 @@ to_score as (
         longitude,
         is_open_as_of,
         type_p90_hours,
+        type_p50_hours,
         if(
             is_open_as_of,
             round(datetime_diff(datetime(date_add(as_of_date, interval 1 day)), created_at, second) / 3600, 1),
