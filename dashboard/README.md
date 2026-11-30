@@ -4,7 +4,17 @@ Reads the BigQuery tables built by dbt. Pages:
 
 | Page | File | Reads |
 | --- | --- | --- |
-| Warnings | `pages/warnings.py` | `ml_warnings`, `ml_freq_anomalies`, `ml_closing_scores`, `ml_closing_evaluation`, `ml_closing_feature_importance` |
+| Early warnings | `pages/warnings.py` | `ml_warnings`, `ml_freq_anomalies`, `ml_closing_scores`, `ml_closing_evaluation`, `ml_closing_feature_importance` |
+
+The page has four tabs:
+
+- **Overview**: headline counts with daily sparklines, a map of where requests run late (or spikes per borough), and the complaint types with the most warnings.
+- **Complaint spikes**: a borough × complaint type heatmap (click a square) and that series' daily history with the model's normal range; a sensitivity slider shows how the model's strictness changes what it flags.
+- **Slow requests**: predicted vs. actual closing time for a sample of requests, with a slider that moves the warning line and shows the exact number of warnings at each setting.
+- **How it works**: the pipeline, the three steps, model accuracy, what drives closing time, and the model vs. the simple rules.
+
+Charts come first; the raw rows are in "See the data" expanders.
+The map needs `latitude`/`longitude` in `ml_warnings`: rebuild with `dbt build -s ml_closing_scores+` if it is empty.
 
 How the ML tables are made: [docs/ml-anomaly-detection.md](../docs/ml-anomaly-detection.md).
 

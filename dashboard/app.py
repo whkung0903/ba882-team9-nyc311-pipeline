@@ -9,9 +9,9 @@ Add more pages to the list below.
 """
 import streamlit as st
 
-st.set_page_config(page_title="NYC 311 Monitoring", layout="wide")
+st.set_page_config(page_title="NYC 311 Early Warning", page_icon=":material/crisis_alert:", layout="wide")
 
 pages = [
-    st.Page("pages/warnings.py", title="Warnings", icon=":material/warning:", default=True),
+    st.Page("pages/warnings.py", title="Early warnings", icon=":material/crisis_alert:", default=True),
 ]
 st.navigation(pages).run()
