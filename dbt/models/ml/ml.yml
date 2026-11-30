@@ -103,3 +103,6 @@ models:
         description: Whether the simple rule-based check flags it too.
       - name: message
         description: One-line, human-readable warning for the dashboard.
+      - name: latitude
+        description: Request location for slow/late warnings (null for spikes, which cover a whole borough).
+      - name: longitude
