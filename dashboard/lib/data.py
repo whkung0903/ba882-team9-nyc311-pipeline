@@ -137,3 +137,123 @@ def load_model_quality() -> tuple[pd.Series, pd.DataFrame]:
 
 def rmse(evaluation: pd.Series) -> float:
     return math.sqrt(float(evaluation["mean_squared_error"]))
+
+
+# ---- accuracy checks ----------------------------------------------------------
+def load_backtest_summary() -> pd.Series:
+    """Spike model on the 14 held-out days: typical % miss vs. a simple guess, and range coverage."""
+    return _query(
+        f"""
+        select
+            safe_divide(sum(abs(actual_count - forecast_count)), sum(actual_count)) as model_miss,
+            safe_divide(sum(abs(actual_count - naive_count)), sum(actual_count))    as naive_miss,
+            avg(if(inside_range, 1, 0))                                              as inside_range,
+            count(distinct series_id)                                                as series,
+            min(complaint_date) as first_day, max(complaint_date) as last_day
+        from {table('ml_freq_backtest')}
+        where naive_count is not null
+        """
+    ).iloc[0]
+
+
+def load_backtest_series(borough: str, complaint_type: str) -> pd.DataFrame:
+    df = _query(
+        f"""
+        select complaint_date, actual_count, forecast_count, lower_bound, upper_bound, naive_count
+        from {table('ml_freq_backtest')}
+        where borough = @borough and complaint_type = @complaint_type
+        order by complaint_date
+        """,
+        (("borough", "STRING", borough), ("complaint_type", "STRING", complaint_type)),
+    )
+    df["complaint_date"] = pd.to_datetime(df["complaint_date"])
+    return df
+
+
+def load_closing_accuracy() -> pd.Series:
+    """Closing-time model on recent closed requests (created after its training window):
+    share predicted within 2x, vs. simply guessing the type's typical (median) time."""
+    return _query(
+        f"""
+        select
+            avg(if(abs(ln(1 + observed_hours) - ln(1 + predicted_hours)) <= ln(2), 1, 0)) as model_within_2x,
+            avg(if(abs(ln(1 + observed_hours) - ln(1 + type_p50_hours)) <= ln(2), 1, 0))  as guess_within_2x,
+            count(*) as requests
+        from {table('ml_closing_scores')}
+        where not is_open_as_of and type_p50_hours is not null and observed_hours > 0
+        """
+    ).iloc[0]
+
+
+def load_decomposition(borough: str, complaint_type: str) -> pd.DataFrame:
+    """What ARIMA_PLUS learned for one series: trend, weekly pattern, holiday effect."""
+    df = _query(
+        f"""
+        select date(time_series_timestamp) as complaint_date, time_series_data as actual,
+               trend, seasonal_period_weekly as weekly, holiday_effect
+        from ml.explain_forecast(model {table('freq_arima_model')}, struct(1 as horizon))
+        where series_id = @series_id and time_series_type = 'history'
+        order by complaint_date
+        """,
+        (("series_id", "STRING", f"{borough} | {complaint_type}"),),
+    )
+    df["complaint_date"] = pd.to_datetime(df["complaint_date"])
+    return df
+
+
+# ---- "try it" predictor -------------------------------------------------------
+def load_predictor_options() -> tuple[pd.DataFrame, list[str]]:
+    """The 40 most common complaint types, each with its usual agency/location, and the channels."""
+    types = _query(
+        f"""
+        select
+            complaint_type,
+            any_value(complaint_category)                          as complaint_category,
+            approx_top_count(agency, 1)[offset(0)].value           as agency,
+            approx_top_count(location_type, 1)[offset(0)].value    as location_type,
+            approx_top_count(address_type, 1)[offset(0)].value     as address_type,
+            approx_quantiles(exp(log_resolution_hours) - 1, 2)[offset(1)] as typical_hours,
+            count(*) as n
+        from {table('ml_closing_training')}
+        group by complaint_type
+        order by n desc
+        limit 40
+        """
+    )
+    channels = _query(
+        f"""
+        select channel from {table('ml_closing_training')}
+        group by channel order by count(*) desc limit 6
+        """
+    )["channel"].tolist()
+    return types, channels
+
+
+def predict_by_hour(row: dict) -> pd.DataFrame:
+    """Model prediction for one request description, for every hour of the day."""
+    params = (
+        ("complaint_type", "STRING", row["complaint_type"]),
+        ("complaint_category", "STRING", row["complaint_category"]),
+        ("agency", "STRING", row["agency"]),
+        ("borough", "STRING", row["borough"]),
+        ("channel", "STRING", row["channel"]),
+        ("location_type", "STRING", row["location_type"]),
+        ("address_type", "STRING", row["address_type"]),
+        ("day_type", "STRING", row["day_type"]),
+        ("created_dow", "INT64", int(row["created_dow"])),
+    )
+    return _query(
+        f"""
+        select created_hour, greatest(exp(predicted_log_resolution_hours) - 1, 0) as predicted_hours
+        from ml.predict(model {table('closing_time_model')}, (
+            select @complaint_type as complaint_type, @complaint_category as complaint_category,
+                   @agency as agency, @borough as borough, @channel as channel,
+                   @location_type as location_type, @address_type as address_type,
+                   @day_type as day_type, false as is_holiday, hour as created_hour,
+                   @created_dow as created_dow
+            from unnest(generate_array(0, 23)) as hour
+        ))
+        order by created_hour
+        """,
+        params,
+    )

@@ -287,3 +287,152 @@ def agreement_bars(df: pd.DataFrame) -> alt.Chart:
         .encode(y="check_name:N", x=alt.X("mid:Q"), text=alt.Text("share:Q", format=".0%"))
     )
     return _style((bars + text).properties(height=alt.Step(64)))
+
+
+# ---- overview cross-filters ---------------------------------------------------
+def daily_bars(df: pd.DataFrame) -> alt.Chart:
+    """Warnings per day, stacked by type. Click a day to filter the rest of the tab."""
+    d = df.groupby(["warning_date", "warning_type"]).size().rename("warnings").reset_index()
+    d["type_label"] = d["warning_type"].map(WARNING_LABELS)
+    d["order"] = d["warning_type"].map({t: i for i, t in enumerate(WARNING_TYPES)})
+    d["day"] = pd.to_datetime(d["warning_date"]).dt.strftime("%Y-%m-%d")
+    pick = alt.selection_point(name="day", fields=["day"], on="click", clear="dblclick")
+    chart = (
+        alt.Chart(d)
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, stroke="white", strokeWidth=1)
+        .encode(
+            x=alt.X("day:O", title=None, axis=alt.Axis(labelAngle=0, labelExpr="timeFormat(toDate(datum.value), '%b %d')",
+                                                        labelOverlap=True, ticks=False, domain=False)),
+            y=alt.Y("sum(warnings):Q", title=None, axis=alt.Axis(tickCount=4, domain=False, ticks=False)),
+            color=_type_color(legend=False),
+            order=alt.Order("order:Q"),
+            opacity=alt.condition(pick, alt.value(1), alt.value(0.3)),
+            tooltip=[alt.Tooltip("warning_date:T", title="Date", format="%a %b %d"),
+                     alt.Tooltip("type_label:N", title="Warning"), alt.Tooltip("warnings:Q", title="Count")],
+        )
+        .add_params(pick)
+        .properties(height=220)
+    )
+    return _style(chart)
+
+
+def borough_bars(df: pd.DataFrame) -> alt.Chart:
+    """Warnings per borough, stacked by type. Click a borough to filter the rest of the tab."""
+    d = df.groupby(["borough", "warning_type"]).size().rename("warnings").reset_index()
+    d["type_label"] = d["warning_type"].map(WARNING_LABELS)
+    d["order"] = d["warning_type"].map({t: i for i, t in enumerate(WARNING_TYPES)})
+    d["name"] = d["borough"].str.title()
+    order = list(d.groupby("name")["warnings"].sum().sort_values(ascending=False).index)
+    pick = alt.selection_point(name="boro", fields=["borough"], on="click", clear="dblclick")
+    chart = (
+        alt.Chart(d)
+        .mark_bar(cornerRadiusEnd=4, stroke="white", strokeWidth=2, height=22)
+        .encode(
+            y=alt.Y("name:N", title=None, sort=order, axis=alt.Axis(domain=False, ticks=False)),
+            x=alt.X("sum(warnings):Q", title=None, axis=alt.Axis(tickCount=4)),
+            color=_type_color(),
+            order=alt.Order("order:Q"),
+            opacity=alt.condition(pick, alt.value(1), alt.value(0.3)),
+            tooltip=[alt.Tooltip("name:N", title="Borough"), alt.Tooltip("type_label:N", title="Warning"),
+                     alt.Tooltip("warnings:Q", title="Count")],
+        )
+        .add_params(pick)
+        .properties(height=alt.Step(36))
+    )
+    return _style(chart)
+
+
+# ---- what ARIMA_PLUS learned --------------------------------------------------
+def trend_chart(decomp: pd.DataFrame) -> alt.Chart:
+    base = alt.Chart(decomp).encode(
+        x=alt.X("complaint_date:T", title=None, axis=alt.Axis(format="%b", labelAngle=0, grid=False, tickCount="month")))
+    actual = base.mark_line(color=BLUE_LIGHT, strokeWidth=1.5).encode(y=alt.Y("actual:Q", title="Requests per day"))
+    trend = base.mark_line(color=BLUE, strokeWidth=3).encode(
+        y="trend:Q",
+        tooltip=[alt.Tooltip("complaint_date:T", title="Date", format="%b %d"),
+                 alt.Tooltip("actual:Q", title="Requests"), alt.Tooltip("trend:Q", title="Trend", format=".1f")])
+    return _style((actual + trend).properties(height=230, title="Trend: the slow up-and-down"))
+
+
+def weekly_pattern(decomp: pd.DataFrame) -> alt.Chart:
+    d = decomp.assign(dow=decomp["complaint_date"].dt.dayofweek)
+    w = d.groupby("dow")["weekly"].mean().reset_index()
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    w["day"] = w["dow"].map(lambda i: names[i])
+    w["side"] = np.where(w["weekly"] >= 0, "Busier than usual", "Quieter than usual")
+    chart = (
+        alt.Chart(w)
+        .mark_bar(cornerRadius=4, width=28)
+        .encode(
+            x=alt.X("day:N", sort=names, title=None, axis=alt.Axis(labelAngle=0, domain=False, ticks=False)),
+            y=alt.Y("weekly:Q", title="Requests vs. average day"),
+            color=alt.Color("side:N", title=None, legend=None,
+                            scale=alt.Scale(domain=["Busier than usual", "Quieter than usual"], range=[BLUE, "#aaaaaa"])),
+            tooltip=[alt.Tooltip("day:N", title="Day"), alt.Tooltip("weekly:Q", title="vs. average", format="+.1f")],
+        )
+    )
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#999999").encode(y="y:Q")
+    return _style((chart + zero).properties(height=230, title="Weekly rhythm: which days are busier"))
+
+
+def backtest_chart(history: pd.DataFrame, backtest: pd.DataFrame, title: str) -> alt.Chart:
+    """Last weeks of real counts, then the backtest forecast for the held-out days."""
+    start = backtest["complaint_date"].min()
+    past = history[(history["complaint_date"] >= start - pd.Timedelta(days=28)) & (history["complaint_date"] < start)][["complaint_date", "complaint_count"]]
+    x = alt.X("complaint_date:T", title=None, axis=alt.Axis(format="%b %d", labelAngle=0, grid=False))
+    band = alt.Chart(backtest).mark_area(color=MODEL, opacity=0.15).encode(
+        x=x, y=alt.Y("lower_bound:Q", title="Requests per day"), y2="upper_bound:Q")
+    lines = backtest.melt(id_vars="complaint_date", value_vars=["forecast_count", "naive_count"],
+                          var_name="who", value_name="count")
+    lines["who"] = lines["who"].map({"forecast_count": "Model forecast", "naive_count": "Simple guess (last week)"})
+    guess = alt.Chart(lines).mark_line(strokeWidth=2, strokeDash=[5, 4]).encode(
+        x=x, y="count:Q",
+        color=alt.Color("who:N", title=None, scale=alt.Scale(
+            domain=["Actual", "Model forecast", "Simple guess (last week)"], range=[BLUE, MODEL, "#999999"])),
+        tooltip=[alt.Tooltip("complaint_date:T", title="Date", format="%a %b %d"),
+                 alt.Tooltip("who:N", title=""), alt.Tooltip("count:Q", title="Requests", format=".0f")])
+    actual_all = pd.concat([past, backtest[["complaint_date", "actual_count"]].rename(columns={"actual_count": "complaint_count"})])
+    actual_all["who"] = "Actual"
+    actual = alt.Chart(actual_all).mark_line(strokeWidth=2.5, point=alt.OverlayMarkDef(size=28, filled=True)).encode(
+        x=x, y="complaint_count:Q", color=alt.Color("who:N", title=None),
+        tooltip=[alt.Tooltip("complaint_date:T", title="Date", format="%a %b %d"),
+                 alt.Tooltip("complaint_count:Q", title="Actual requests")])
+    cut = alt.Chart(pd.DataFrame({"d": [start - pd.Timedelta(hours=12)], "t": ["model stops seeing data →"]}))
+    rule = cut.mark_rule(color="#999999", strokeDash=[2, 2]).encode(x="d:T")
+    tag = cut.mark_text(align="left", dx=6, dy=-4, color=TEXT_2, fontSize=12).encode(x="d:T", y=alt.value(12), text="t:N")
+    return _style(alt.layer(band, guess, actual, rule, tag).properties(height=320, title=title))
+
+
+# ---- "try it" predictor -------------------------------------------------------
+def hour_curve(pred: pd.DataFrame, hour: int, typical: float) -> alt.Chart:
+    base = alt.Chart(pred).encode(
+        x=alt.X("created_hour:Q", title="Hour the request is made",
+                scale=alt.Scale(domain=[0, 23]), axis=alt.Axis(values=[0, 3, 6, 9, 12, 15, 18, 21], grid=False,
+                labelExpr="datum.value == 0 ? '12am' : datum.value < 12 ? datum.value + 'am' : datum.value == 12 ? '12pm' : (datum.value - 12) + 'pm'")),
+        y=alt.Y("predicted_hours:Q", title="Predicted hours to close", scale=alt.Scale(zero=True)),
+    )
+    line = base.mark_line(color=MODEL, strokeWidth=2.5, interpolate="monotone")
+    dots = base.mark_circle(size=40, color=MODEL).encode(
+        tooltip=[alt.Tooltip("created_hour:Q", title="Hour"), alt.Tooltip("predicted_hours:Q", title="Predicted hours", format=".1f")])
+    sel = alt.Chart(pred[pred["created_hour"] == hour]).mark_circle(size=220, color=MODEL, stroke="white", strokeWidth=3).encode(
+        x="created_hour:Q", y="predicted_hours:Q")
+    typ = pd.DataFrame({"y": [typical], "t": ["typical for this type"]})
+    rule = alt.Chart(typ).mark_rule(color="#999999", strokeDash=[5, 4]).encode(y="y:Q")
+    tag = alt.Chart(typ).mark_text(align="left", dy=-7, color=TEXT_2, fontSize=12).encode(
+        y="y:Q", x=alt.value(6), text="t:N")
+    return _style(alt.layer(rule, line, dots, sel, tag).properties(height=260))
+
+
+def compare_bars(items: list[tuple[str, float]], fmt: str = ".0%", colors: list[str] | None = None) -> alt.Chart:
+    """Two or three labelled bars, e.g. model vs. simple guess, value printed at the end."""
+    d = pd.DataFrame(items, columns=["who", "value"])
+    colors = colors or [MODEL, "#aaaaaa", "#cccccc"][: len(d)]
+    base = alt.Chart(d).encode(
+        y=alt.Y("who:N", title=None, sort=list(d["who"]), axis=alt.Axis(domain=False, ticks=False, labelFontSize=13, labelLimit=220)),
+        x=alt.X("value:Q", title=None, axis=None, scale=alt.Scale(domain=[0, max(1e-9, float(d["value"].max())) * 1.25])),
+    )
+    bars = base.mark_bar(cornerRadiusEnd=4, height=26).encode(
+        color=alt.Color("who:N", legend=None, scale=alt.Scale(domain=list(d["who"]), range=colors)))
+    text = base.mark_text(align="left", dx=6, fontSize=14, fontWeight="bold", color="#191919").encode(
+        text=alt.Text("value:Q", format=fmt))
+    return _style((bars + text).properties(height=alt.Step(40)))

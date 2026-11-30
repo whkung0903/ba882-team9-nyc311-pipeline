@@ -32,6 +32,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+def _fmt_hours(h: float) -> str:
+    if h < 1:
+        return f"{h * 60:.0f} min"
+    if h < 48:
+        return f"{h:.0f} hours"
+    return f"{h / 24:.0f} days"
+
+
 # ---- data ---------------------------------------------------------------------
 try:
     warnings = data.load_warnings()
@@ -97,6 +105,26 @@ with overview:
     if view.empty:
         st.info("No warnings for these dates and boroughs.")
     else:
+        st.caption("Click a bar to filter the map and the chart below it. Double-click to reset.")
+        c_day, c_boro = st.columns([3, 2], gap="large")
+        with c_day:
+            st.subheader("When?")
+            day_event = st.altair_chart(charts.daily_bars(view), on_select="rerun", key="ov_day", width="stretch")
+        with c_boro:
+            st.subheader("Which borough?")
+            boro_event = st.altair_chart(charts.borough_bars(view), on_select="rerun", key="ov_boro", width="stretch")
+        ov = view
+        picked_days = [p["day"] for p in (day_event.selection.get("day") or [])] if day_event else []
+        picked_boros = [p["borough"] for p in (boro_event.selection.get("boro") or [])] if boro_event else []
+        if picked_days:
+            ov = ov[pd.to_datetime(ov["warning_date"]).dt.strftime("%Y-%m-%d").isin(picked_days)]
+        if picked_boros:
+            ov = ov[ov["borough"].isin(picked_boros)]
+        if picked_days or picked_boros:
+            st.info("Filtered to " + ", ".join(
+                [pd.Timestamp(d).strftime("%b %d") for d in picked_days] + [b.title() for b in picked_boros]),
+                icon=":material/filter_alt:")
+
         left, right = st.columns([3, 2], gap="large")
         with left:
             st.subheader("Where are the warnings?")
@@ -105,7 +133,7 @@ with overview:
                 default="Slow & late requests", label_visibility="collapsed")
             layers, tooltip = [], None
             if layer_choice == "Complaint spikes by borough":
-                per_b = view[view["warning_type"] == "COMPLAINT_SPIKE"].groupby("borough").size().rename("spikes").reset_index()
+                per_b = ov[ov["warning_type"] == "COMPLAINT_SPIKE"].groupby("borough").size().rename("spikes").reset_index()
                 per_b = per_b[per_b["borough"].isin(BOROUGH_CENTERS)]
                 per_b["lat"] = per_b["borough"].map(lambda b: BOROUGH_CENTERS[b][0])
                 per_b["lon"] = per_b["borough"].map(lambda b: BOROUGH_CENTERS[b][1])
@@ -121,7 +149,7 @@ with overview:
                 ]
                 tooltip = {"html": "<b>{name}</b><br/>{spikes} complaint spikes"}
             else:
-                pts = view[view["warning_type"].isin(["SLOW_CLOSE", "RUNNING_LATE"])].dropna(subset=["latitude", "longitude"]).copy()
+                pts = ov[ov["warning_type"].isin(["SLOW_CLOSE", "RUNNING_LATE"])].dropna(subset=["latitude", "longitude"]).copy()
                 if pts.empty:
                     st.info("No mapped requests here. (If this stays empty, rebuild the ML tables: "
                             "`dbt build -s ml_closing_scores+` adds the coordinates.)")
@@ -143,7 +171,7 @@ with overview:
                             height=430)
         with right:
             st.subheader("Which complaints?")
-            st.altair_chart(charts.top_complaint_types(view), width="stretch")
+            st.altair_chart(charts.top_complaint_types(ov), width="stretch")
 
 # ================================================================================
 with spikes_tab:
@@ -181,6 +209,40 @@ with spikes_tab:
                 f"expects &nbsp;·&nbsp; the model flags <b style='color:{MODEL}'>{n_model}</b> days, "
                 f"the 3x rule flags <b style='color:{RULE}'>{n_rule}</b>",
                 unsafe_allow_html=True)
+        st.divider()
+        st.subheader(f"What the model learned about {ctype} in {borough.title()}")
+        st.caption("ARIMA_PLUS splits the daily counts into a slow trend and a weekly rhythm "
+                   "(holidays too). Normal = trend + weekly rhythm. Spikes are days far above that.")
+        try:
+            decomp = data.load_decomposition(borough, ctype)
+            d1, d2 = st.columns([1.6, 1], gap="large")
+            d1.altair_chart(charts.trend_chart(decomp), width="stretch")
+            d2.altair_chart(charts.weekly_pattern(decomp), width="stretch")
+        except Exception as err:
+            st.caption(f"Pattern not available: {err}")
+
+        st.subheader("Could the model have seen it coming?")
+        try:
+            bt = data.load_backtest_series(borough, ctype)
+        except Exception:
+            bt = pd.DataFrame()
+        if bt.empty:
+            st.caption("Backtest not built yet (dbt build -s ml_freq_backtest).")
+        else:
+            st.caption(f"We hid the last {len(bt)} days from a copy of the model and asked it to forecast them. "
+                       "Orange band = its 95% range.")
+            st.altair_chart(charts.backtest_chart(series, bt, ""), width="stretch")
+            miss_m = (bt["actual_count"] - bt["forecast_count"]).abs().sum() / max(bt["actual_count"].sum(), 1)
+            miss_n = (bt["actual_count"] - bt["naive_count"]).abs().sum() / max(bt["actual_count"].sum(), 1)
+            inside = bt["inside_range"].mean()
+            b1, b2, b3 = st.columns(3)
+            b1.metric("Model's typical miss", f"{miss_m:.0%}", border=True,
+                      help="Average gap between forecast and actual, as a share of the actual count.")
+            b2.metric("Simple guess's typical miss", f"{miss_n:.0%}", border=True,
+                      help="Guess = same weekday in the last week the model saw.")
+            b3.metric("Days inside the model's range", f"{inside:.0%}", border=True,
+                      help="With a 95% range, about 95% of normal days should land inside.")
+
         with st.expander("See the data"):
             st.dataframe(
                 sp.sort_values(["warning_date", "ratio"], ascending=[False, False])[
@@ -228,6 +290,44 @@ with slow_tab:
         st.altair_chart(charts.closing_scatter(sample, z, rmse, data.MIN_EXTRA_HOURS), width="stretch")
         st.caption(f"Each dot is a request (random sample of {len(sample):,}). Dots above the orange line are warnings. "
                    "Both axes use a log scale, so each step is 10x.")
+
+        st.divider()
+        st.subheader("Try it: how long should a request take?")
+        st.caption("Describe a request and the real model predicts its closing time.")
+        try:
+            types, channels = data.load_predictor_options()
+        except Exception as err:
+            st.caption(f"Predictor not available: {err}")
+        else:
+            p1, p2, p3 = st.columns([1.6, 1, 1])
+            ctype_p = p1.selectbox("Complaint type", types["complaint_type"].tolist(), key="try_type")
+            boro_p = p2.selectbox("Borough", list(BOROUGH_CENTERS), format_func=str.title, key="try_boro")
+            chan_p = p3.selectbox("Reported by", channels, format_func=lambda c: str(c).title(), key="try_chan")
+            q1, q2 = st.columns([2, 1.2])
+            hour_p = q1.slider("Hour reported", 0, 23, 10, format="%d:00", key="try_hour")
+            dow_names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+            day_p = q2.segmented_control("Day", dow_names, default="Tue", key="try_day") or "Tue"
+            dow = dow_names.index(day_p) + 1  # BigQuery: 1 = Sunday
+            row = types[types["complaint_type"] == ctype_p].iloc[0].to_dict()
+            row.update(borough=boro_p, channel=chan_p, created_dow=dow,
+                       day_type="weekend" if day_p in ("Sat", "Sun") else "weekday")
+            try:
+                curve = data.predict_by_hour(row)
+                pred_h = float(curve.loc[curve["created_hour"] == hour_p, "predicted_hours"].iloc[0])
+                typical = float(row["typical_hours"])
+                r1, r2 = st.columns([1, 2.2], gap="large")
+                with r1:
+                    st.metric("Model predicts", _fmt_hours(pred_h), border=True,
+                              help="Typical miss is about 2x either way.")
+                    st.metric(f"Typical {ctype_p}", _fmt_hours(typical), border=True,
+                              help="Median closing time of this complaint type in the training data.")
+                    st.caption(f"Handled by {row['agency']}. A request taking over ~{_fmt_hours(pred_h * 12)} "
+                               "would raise a warning.")
+                with r2:
+                    st.altair_chart(charts.hour_curve(curve, hour_p, typical), width="stretch")
+                    st.caption("Same request, reported at different hours of the day.")
+            except Exception as err:
+                st.caption(f"Prediction failed: {err}")
 
         slow = view[view["warning_type"].isin(["SLOW_CLOSE", "RUNNING_LATE"])]
         if not slow.empty:
@@ -298,22 +398,58 @@ with how_tab:
                      unsafe_allow_html=True)
 
     st.write("")
+    st.subheader("The two models")
     try:
         evaluation, importance = data.load_model_quality()
-        agreement = data.load_agreement(days=days)
+        closing_acc = data.load_closing_accuracy()
     except Exception as err:
-        st.warning("Model quality tables are not available yet.")
-        st.caption(str(err))
-    else:
-        st.subheader("How good is the closing-time model?")
-        e = evaluation
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Variation explained (R²)", f"{e['r2_score']:.0%}", border=True,
-                  help="Share of the differences in closing time the model accounts for, on requests it never saw.")
-        m2.metric("Typical miss", f"~{2.718281828 ** e['mean_absolute_error']:.1f}x", border=True,
-                  help="On average the prediction is off by about this factor (too fast or too slow).")
-        m3.metric("Half of predictions within", f"~{2.718281828 ** e['median_absolute_error']:.1f}x", border=True)
+        evaluation = importance = closing_acc = None
+        st.caption(f"Closing-time model tables not available: {err}")
+    try:
+        backtest = data.load_backtest_summary()
+    except Exception:
+        backtest = None
 
+    a, b = st.columns(2, gap="large")
+    with a, st.container(border=True):
+        st.markdown("#### :orange[Spike model] · ARIMA_PLUS")
+        st.markdown(
+            "**What it does:** learns each borough's normal daily count for each complaint type, "
+            "then flags days far above it.\n\n"
+            "**Why this model:** daily counts are a *time series* with a weekly rhythm, holidays and slow trends. "
+            "ARIMA_PLUS is built for exactly that, handles hundreds of series at once, gives an expected *range* "
+            "(perfect for spotting outliers), and runs inside BigQuery."
+        )
+        if backtest is not None and pd.notna(backtest["model_miss"]):
+            st.markdown(f"**How accurate:** on {int(backtest['series'])} series over the last 14 days it never saw:")
+            st.altair_chart(charts.compare_bars([
+                ("ARIMA_PLUS", float(backtest["model_miss"])),
+                ("Same as last week", float(backtest["naive_miss"])),
+            ]), width="stretch")
+            st.caption(f"Typical miss per day (lower is better). "
+                       f"{float(backtest['inside_range']):.0%} of real days landed inside the model's range.")
+        else:
+            st.caption("Accuracy: run `dbt build -s ml_freq_backtest` to measure it.")
+    with b, st.container(border=True):
+        st.markdown("#### :orange[Closing-time model] · Boosted tree")
+        st.markdown(
+            "**What it does:** predicts how many hours a request should take from its type, agency, borough, "
+            "channel and time, then flags requests far slower than that.\n\n"
+            "**Why this model:** closing time depends on *combinations* (the same complaint is fast for one agency, "
+            "slow for another). Boosted trees learn those combinations well on table data, handle text categories, "
+            "and show which inputs matter. A straight-line model misses the combinations."
+        )
+        if closing_acc is not None and evaluation is not None:
+            st.markdown(f"**How accurate:** on {int(closing_acc['requests']):,} recent requests it never saw:")
+            st.altair_chart(charts.compare_bars([
+                ("Boosted tree", float(closing_acc["model_within_2x"])),
+                ("Typical time for the type", float(closing_acc["guess_within_2x"])),
+            ]), width="stretch")
+            st.caption(f"Share predicted within 2x of the real time (higher is better). "
+                       f"Explains {float(evaluation['r2_score']):.0%} of the variation (R²).")
+
+    if importance is not None:
+        st.write("")
         left, right = st.columns(2, gap="large")
         with left:
             st.subheader("What drives closing time?")
@@ -322,7 +458,10 @@ with how_tab:
                             width="stretch")
         with right:
             st.subheader("Model vs. simple rule")
-            st.altair_chart(charts.agreement_bars(agreement), width="stretch")
-            st.caption("Simple rules: 3x the usual weekday (spikes), slower than 90% of past requests (slow). "
-                       "Orange = what only the model catches.")
+            try:
+                st.altair_chart(charts.agreement_bars(data.load_agreement(days=days)), width="stretch")
+                st.caption("Simple rules: 3x the usual weekday (spikes), slower than 90% of past requests (slow). "
+                           "Orange = what only the model catches.")
+            except Exception as err:
+                st.caption(f"Not available: {err}")
     st.markdown(f"Want the details? Read the [plain-language guide to the models]({DOC_URL}).")
