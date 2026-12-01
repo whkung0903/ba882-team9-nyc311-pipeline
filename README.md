@@ -17,7 +17,7 @@ NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
 - **Transformation:** dbt (`dbt/`), run on Astro by the `nyc311_dbt` DAG (Cosmos, daily 09:00 NYC time)
-- **Dashboard:** Streamlit (`dashboard/`)
+- **Dashboard:** Streamlit (`dashboard/`), hosted on Cloud Run (see `dashboard/README.md`)
 
 ### Why two extraction streams
 
