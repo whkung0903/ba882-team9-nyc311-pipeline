@@ -159,7 +159,7 @@ def load_backtest_summary() -> pd.Series:
 def load_backtest_series(borough: str, complaint_type: str) -> pd.DataFrame:
     df = _query(
         f"""
-        select complaint_date, actual_count, forecast_count, lower_bound, upper_bound, naive_count
+        select complaint_date, actual_count, forecast_count, lower_bound, upper_bound, naive_count, inside_range
         from {table('ml_freq_backtest')}
         where borough = @borough and complaint_type = @complaint_type
         order by complaint_date
