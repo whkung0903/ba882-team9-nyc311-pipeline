@@ -201,7 +201,14 @@ We picked each model for the shape of its problem, then tested the main alternat
 - Among the ML models, our picks came out on top: boosted tree beat random forest and linear regression, and ARIMA_PLUS beat "last week".
 - But the strongest simple guesses tie the ML models on everyday accuracy (within about 1 point). Most of what predicts a 311 request is simply its complaint type and the recent level.
 - We keep the models for what the simple guesses can't do: ARIMA_PLUS gives an expected range and handles holidays and trend, which is what makes a spike measurable; the boosted tree adjusts for agency, borough, channel and time, so a warning compares like with like.
-- Caveat: the closing-time test only covers requests from the last 30 days that already closed, which favours quick requests. A test on an older, fully closed month would be fairer.
+- Fair test (Dec 1, `ml_closing_fair_test`): fresh models trained on Jul–Aug, tested on 294,576 requests created Sep 29–Oct 28 (only 8.8% still open). Same conclusion: the boosted tree is the best ML model, but complaint type alone predicts closing time about as well.
+
+| Fair test (older month) | Within 2x | Typical miss |
+| --- | --- | --- |
+| Typical time for the type (simple guess) | 63.8% | 2.05x |
+| **Boosted tree (chosen)** | **60.4%** | **2.07x** |
+| Linear regression | 59.9% | 2.09x |
+| Random forest | 58.5% | 2.14x |
 
 ## Results and what we tuned
 
