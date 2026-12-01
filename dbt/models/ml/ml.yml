@@ -77,6 +77,19 @@ models:
       - name: training_seconds
         description: BigQuery training time (closing-time models only).
 
+  - name: ml_fair_test_rows
+    description: Train/test rows for the fair closing-time test - train on months before a 30-day test window, with the same 30-day buffer as the live model. Built only with --vars '{ml_compare_models true}'.
+
+  - name: ml_closing_fair_test
+    description: Fair closing-time test - fresh boosted tree, random forest and linear regression trained on earlier months, scored on an older test month whose requests have had time to close; simple guess from training months only. Built only with --vars '{ml_compare_models true}'.
+    columns:
+      - name: within_2x
+        description: Share predicted within 2x of the real time (higher is better).
+      - name: typical_miss
+        description: Typical error as a factor (lower is better).
+      - name: share_still_open
+        description: Share of the test window's requests still open today (lower = fairer test).
+
   - name: ml_closing_training
     description: Cleanly closed requests (old enough to have closed) used to train the closing-time model. Features are only things known at creation time.
     columns:
