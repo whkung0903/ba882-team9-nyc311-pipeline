@@ -1,0 +1,9 @@
+# Keep the image small and free of local files and secrets.
+__pycache__/
+*.pyc
+.venv/
+.env
+*.json
+README.md
+Dockerfile
+.dockerignore
