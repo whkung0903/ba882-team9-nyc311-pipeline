@@ -143,3 +143,40 @@
     select * except (request_id)
     from {{ ref('ml_closing_training') }}
 {% endmacro %}
+
+
+{#
+    Fair closing-time test (ml_closing_fair_test): fresh copies of each model,
+    trained only on requests well before the test month, so no model has seen
+    the requests it is scored on. Boosted-tree settings match the live model.
+#}
+{% macro train_fair_test_model(model_type, name) %}
+    create or replace model {{ ml_model_name(name) }}
+    options (
+        model_type               = '{{ model_type }}',
+        input_label_cols         = ['log_resolution_hours'],
+        data_split_method        = 'RANDOM',
+        data_split_eval_fraction = 0.2
+        {%- if model_type == 'BOOSTED_TREE_REGRESSOR' %},
+        booster_type             = 'GBTREE',
+        tree_method              = 'HIST',
+        max_iterations           = 30,
+        early_stop               = true,
+        min_rel_progress         = 0.005,
+        learn_rate               = 0.1,
+        max_tree_depth           = 6,
+        subsample                = 0.8,
+        l2_reg                   = 1.0
+        {%- elif model_type == 'RANDOM_FOREST_REGRESSOR' %},
+        num_parallel_tree        = 30,
+        max_tree_depth           = 8,
+        subsample                = 0.8,
+        tree_method              = 'HIST'
+        {%- elif model_type == 'LINEAR_REG' %},
+        l2_reg                   = 1.0
+        {%- endif %}
+    ) as
+    select * except (request_id, split, created_date)
+    from {{ ref('ml_fair_test_rows') }}
+    where split = 'train'
+{% endmacro %}

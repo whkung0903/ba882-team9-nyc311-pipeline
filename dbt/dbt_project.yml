@@ -68,6 +68,9 @@ vars:
   # build ml_model_comparison (trains 2 extra models; run on demand, not daily):
   #   dbt build -s ml_model_comparison --vars '{ml_compare_models: true}'
   ml_compare_models: false
+  # fair closing-time test: the test month starts this many days before the as-of date
+  # (train on requests created before test_start - benchmark_min_age_days)
+  ml_fair_test_offset_days: 60
 
 seeds:
   nyc311:
