@@ -17,7 +17,7 @@ NYC Open Data API ──(Airflow on Astro)──▶ GCS raw JSON ──(Airflow)
 - **Warehouse:** BigQuery, project `ba882-team9-fall26`, `us-central1`
   - `nyc311_raw` → `nyc311_staging` → `nyc311_intermediate` → `nyc311_marts`
 - **Transformation:** dbt (`dbt/`), run on Astro by the `nyc311_dbt` DAG (Cosmos, daily 09:00 NYC time)
-- **Dashboard:** Streamlit (`dashboard/`, coming)
+- **Dashboard:** Streamlit (`dashboard/`)
 
 ### Why two extraction streams
 
@@ -46,10 +46,11 @@ dashboards and anomaly checks should treat them as provisional.
 dags/nyc311_ingest.py      Airflow DAG: extract → GCS → BigQuery (per stream)
 dags/nyc311_dbt.py         Airflow DAG: runs and tests every dbt model (Cosmos)
 include/nyc311/            API client, small-t transform, GCS + BigQuery helpers
-dbt/                       dbt project (sources, staging, intermediate, marts)
-dashboard/                 Streamlit app (to come)
+dbt/                       dbt project (sources, staging, intermediate, marts, ml)
+dashboard/                 Streamlit app (Warnings page; see dashboard/README.md)
 docs/erd.md                Data model and open questions
 docs/eda-guide.md          How to explore the data in BigQuery
+docs/ml-anomaly-detection.md  How the ML anomaly models work (plain-language guide)
 scripts/load_history.py    One-off historical load without Airflow
 tests/                     Airflow DAG integrity tests
 .env.example               Environment variable template
@@ -91,6 +92,24 @@ python scripts/load_history.py --start 2026-07-01 --end 2026-10-17
 ```
 
 It writes the same GCS paths and raw partitions as the DAG, so the DAG can take over afterwards.
+
+## ML anomaly detection (`dbt/models/ml`)
+
+Two BigQuery ML models, trained and scored by dbt (pre-hooks in `dbt/macros/ml_models.sql`):
+
+| Model | Type | Flags |
+|---|---|---|
+| `freq_arima_model` | `ARIMA_PLUS`, one series per borough x complaint type | days with far more requests than expected (`ml_freq_anomalies`) |
+| `closing_time_model` | `BOOSTED_TREE_REGRESSOR` on log(1 + resolution hours) | requests closing, or still open, far slower than predicted (≥ 2.5 typical model errors, ~12x) (`ml_closing_scores`) |
+
+Full plain-language guide: [docs/ml-anomaly-detection.md](docs/ml-anomaly-detection.md).
+
+`ml_warnings` combines both for the dashboard's Warning section and shows whether the simple rule (`fct_daily_alerts` / type p90) flags the same thing. Thresholds are `ml_*` vars in `dbt_project.yml`.
+
+```bash
+cd dbt
+dbt build -s +ml_warnings ml_closing_evaluation ml_closing_feature_importance
+```
 
 ## Deploying to Astro
 

@@ -24,6 +24,12 @@ models:
     marts:
       +materialized: table
       +schema: marts
+    # BigQuery ML models and their outputs (nyc311_ml, or dev_<name>_ml).
+    # Tagged so the DAG can run them on their own schedule: dbt build -s tag:ml
+    ml:
+      +materialized: table
+      +schema: ml
+      +tags: ["ml"]
 
 vars:
   # first day of our raw history
@@ -39,6 +45,32 @@ vars:
   structural_open_rate: 0.5
   # top N complaint types by volume are focus types
   focus_type_count: 20
+
+  # --- ML (models/ml) ---
+  # frequency model: only model borough x type series averaging at least this many requests a day
+  ml_min_avg_daily: 3
+  # ARIMA_PLUS flags a day when its anomaly probability is above this
+  ml_anomaly_prob_threshold: 0.99
+  # and only warn about spikes with at least this many requests (same idea as min_alert_count)
+  ml_min_spike_count: 5
+  # closing-time model: share of eligible closed requests used for training.
+  # 0.25 of ~1.2M = ~300k rows: plenty for 11 features, and training fits the query timeout
+  ml_closing_sample_rate: 0.25
+  # warn when a request is this many typical model errors (RMSE, log scale) slower than predicted.
+  # The model is typically off by ~2x, so 2.5 errors ~ 12x slower; HIGH = one more error on top
+  ml_slow_z: 2.5
+  # ...and at least this many hours longer, so 10-minute jobs taking 30 minutes don't count
+  ml_slow_min_extra_hours: 24
+  # ml_warnings covers the last N days up to the as-of date
+  ml_warning_days: 30
+  # backtest of the frequency model: hide the last N days from it, then check its forecast
+  ml_backtest_days: 14
+  # build ml_model_comparison (trains 2 extra models; run on demand, not daily):
+  #   dbt build -s ml_model_comparison --vars '{ml_compare_models: true}'
+  ml_compare_models: false
+  # fair closing-time test: the test month starts this many days before the as-of date
+  # (train on requests created before test_start - benchmark_min_age_days)
+  ml_fair_test_offset_days: 60
 
 seeds:
   nyc311:

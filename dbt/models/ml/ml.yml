@@ -1,0 +1,154 @@
+version: 2
+
+# BigQuery ML anomaly detection (owner: Parthvi, with Grace).
+# Each *_anomalies / *_scores model retrains its BQML model in a pre-hook
+# (see macros/ml_models.sql); the model objects sit in the same dataset:
+#   freq_arima_model   (ARIMA_PLUS, one series per borough x complaint type)
+#   closing_time_model (BOOSTED_TREE_REGRESSOR on log(1 + resolution hours))
+# Run just this folder with: dbt build -s tag:ml   (or +ml_warnings)
+
+models:
+  - name: ml_freq_training
+    description: Daily request counts per borough x complaint type used to train the ARIMA_PLUS frequency model. Busy series only (avg >= ml_min_avg_daily a day), UNSPECIFIED borough excluded.
+    columns:
+      - name: series_id
+        description: "'BOROUGH | complaint type'; one time series each."
+        tests: [not_null]
+      - name: complaint_date
+        tests: [not_null]
+      - name: complaint_count
+        tests: [not_null]
+
+  - name: ml_freq_anomalies
+    description: Every training day scored by the ARIMA_PLUS model, next to the rule-based alert from fct_daily_alerts.
+    columns:
+      - name: expected_count
+        description: Midpoint of the model's expected range for that day.
+      - name: lower_bound
+      - name: upper_bound
+      - name: anomaly_probability
+        description: How unusual the day is according to the model (0-1).
+      - name: is_anomaly
+        description: anomaly_probability above ml_anomaly_prob_threshold.
+      - name: direction
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['SPIKE', 'DROP', 'NORMAL']
+      - name: is_ml_alert
+        description: SPIKE with at least ml_min_spike_count requests.
+      - name: rule_alert_flag
+        description: alert_flag from fct_daily_alerts (3x weekday median rule).
+      - name: agreement
+        description: BOTH / ML_ONLY / RULE_ONLY / NEITHER - which method flags the day.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['BOTH', 'ML_ONLY', 'RULE_ONLY', 'NEITHER']
+
+  - name: ml_freq_backtest
+    description: Accuracy check of the frequency model. A copy of the model is trained without the last ml_backtest_days days, then forecasts them; compared with the actual counts and a simple "same weekday last week" guess.
+    columns:
+      - name: actual_count
+        tests: [not_null]
+      - name: forecast_count
+        description: What the backtest model expected for the held-out day.
+      - name: inside_range
+        description: Actual count fell inside the model's 95% range.
+      - name: naive_count
+        description: Simple guess for comparison - the count on the same weekday in the last week the model saw.
+
+  - name: ml_model_comparison
+    description: Chosen models vs the alternatives we tested, scored the same way on unseen data. Builds only with --vars '{ml_compare_models true}' (trains linear regression and random forest).
+    columns:
+      - name: task
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Closing time', 'Complaint spikes']
+      - name: chosen
+        description: The model we use.
+      - name: within_2x
+        description: Closing time - share predicted within 2x of the real time (higher is better).
+      - name: typical_miss
+        description: Closing time - typical error as a factor (lower is better).
+      - name: typical_miss_pct
+        description: Complaint spikes - average gap from the actual daily count, as a share of it (lower is better).
+      - name: training_seconds
+        description: BigQuery training time (closing-time models only).
+
+  - name: ml_fair_test_rows
+    description: Train/test rows for the fair closing-time test - train on months before a 30-day test window, with the same 30-day buffer as the live model. Built only with --vars '{ml_compare_models true}'.
+
+  - name: ml_closing_fair_test
+    description: Fair closing-time test - fresh boosted tree, random forest and linear regression trained on earlier months, scored on an older test month whose requests have had time to close; simple guess from training months only. Built only with --vars '{ml_compare_models true}'.
+    columns:
+      - name: within_2x
+        description: Share predicted within 2x of the real time (higher is better).
+      - name: typical_miss
+        description: Typical error as a factor (lower is better).
+      - name: share_still_open
+        description: Share of the test window's requests still open today (lower = fairer test).
+
+  - name: ml_closing_training
+    description: Cleanly closed requests (old enough to have closed) used to train the closing-time model. Features are only things known at creation time.
+    columns:
+      - name: request_id
+        tests: [unique, not_null]
+      - name: log_resolution_hours
+        description: ln(1 + resolution_hours), the model's label.
+        tests: [not_null]
+
+  - name: ml_closing_scores
+    description: Requests from the last ml_warning_days with predicted vs observed closing time. Open requests use their age so far.
+    columns:
+      - name: request_id
+        tests: [unique, not_null]
+      - name: observed_hours
+        description: Resolution hours if closed by the as-of day, otherwise age at the end of the as-of day.
+      - name: predicted_hours
+        description: Model prediction, back on the hours scale.
+      - name: slowness_ratio
+        description: observed_hours / predicted_hours (predicted floored at 0.5 h).
+      - name: log_residual
+        description: ln(1 + observed_hours) - predicted log hours.
+      - name: residual_z
+        description: log_residual / model RMSE (from ML.EVALUATE) - how many typical errors slower than predicted.
+      - name: is_ml_alert
+        description: residual_z >= ml_slow_z and at least ml_slow_min_extra_hours over the prediction.
+      - name: severity
+        description: HIGH when residual_z >= ml_slow_z + 1, else MEDIUM.
+      - name: rule_over_p90_flag
+        description: Simple rule for comparison - slower than the type's p90.
+      - name: type_p50_hours
+        description: Typical (median) closing time of the type - the simple guess the model is compared with.
+
+  - name: ml_closing_evaluation
+    description: ML.EVALUATE metrics of closing_time_model on its held-out 20% (log scale).
+
+  - name: ml_closing_feature_importance
+    description: ML.GLOBAL_EXPLAIN attribution per feature for closing_time_model.
+
+  - name: ml_warnings
+    description: Dashboard Warning section - ML warnings (complaint spikes, slow closes, requests running late) in the last ml_warning_days.
+    columns:
+      - name: warning_date
+        tests: [not_null]
+      - name: warning_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['COMPLAINT_SPIKE', 'SLOW_CLOSE', 'RUNNING_LATE']
+      - name: severity
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'MEDIUM']
+      - name: also_flagged_by_rule
+        description: Whether the simple rule-based check flags it too.
+      - name: message
+        description: One-line, human-readable warning for the dashboard.
+      - name: latitude
+        description: Request location for slow/late warnings (null for spikes, which cover a whole borough).
+      - name: longitude

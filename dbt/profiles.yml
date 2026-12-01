@@ -12,7 +12,7 @@ nyc311:
       dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4
-      timeout_seconds: 300
+      timeout_seconds: "{{ env_var('DBT_TIMEOUT_SECONDS', '900') | as_number }}"
 
     # Pipeline runs: uses the service-account key file.
     prod:
@@ -23,4 +23,4 @@ nyc311:
       dataset: "{{ env_var('DBT_DATASET', 'nyc311') }}"
       location: us-central1
       threads: 4
-      timeout_seconds: 300
+      timeout_seconds: "{{ env_var('DBT_TIMEOUT_SECONDS', '900') | as_number }}"
