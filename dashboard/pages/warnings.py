@@ -461,9 +461,24 @@ with how_tab:
         st.caption("Every model scored the same way, on data it never saw. ✓ = the model we use.")
         c1, c2 = st.columns(2, gap="large")
         with c1:
-            st.altair_chart(charts.model_comparison(comp[comp["task"] == "Closing time"], "within_2x", ".0%",
-                                                    "Closing time: predicted within 2x (higher is better)"),
-                            width="stretch")
+            try:
+                fair = data.load_fair_test()
+            except Exception:
+                fair = None
+            if fair is not None and not fair.empty:
+                f0 = fair.iloc[0]
+                st.altair_chart(charts.model_comparison(fair, "within_2x", ".0%",
+                                                        "Closing time: predicted within 2x (higher is better)"),
+                                width="stretch")
+                st.caption(f"Fair test: models trained on earlier months, tested on requests from "
+                           f"{f0['test_start']:%b %d}–{f0['test_end']:%b %d} "
+                           f"({int(fair['rows_scored'].max()):,} requests; "
+                           f"{float(f0['share_still_open']):.0%} of that window still open).")
+            else:
+                st.altair_chart(charts.model_comparison(comp[comp["task"] == "Closing time"], "within_2x", ".0%",
+                                                        "Closing time: predicted within 2x (higher is better)"),
+                                width="stretch")
+                st.caption("Tested on the last 30 days of closed requests (favours quick ones).")
         with c2:
             st.altair_chart(charts.model_comparison(comp[comp["task"] == "Complaint spikes"], "typical_miss_pct", ".0%",
                                                     "Daily counts: typical miss (lower is better)"),

@@ -262,3 +262,12 @@ def predict_by_hour(row: dict) -> pd.DataFrame:
 def load_model_comparison() -> pd.DataFrame:
     """Chosen models vs the alternatives we tested (dbt model ml_model_comparison, built on request)."""
     return _query(f"select * from {table('ml_model_comparison')}")
+
+
+def load_fair_test() -> pd.DataFrame:
+    """Fair closing-time test on an older, mostly closed month (dbt model ml_closing_fair_test)."""
+    df = _query(f"select * from {table('ml_closing_fair_test')}")
+    df["test_start"] = _to_date(df["test_start"])
+    df["test_end"] = _to_date(df["test_end"])
+    df["training_seconds"] = float("nan")
+    return df
