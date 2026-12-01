@@ -164,7 +164,7 @@ Both models are checked on data they never saw, against a simple guess. If a mod
 | Spike model (ARIMA_PLUS) | A copy is trained **without the last 14 days**, then forecasts them (`ml_freq_backtest`) | "Same weekday last week" | **Typical miss %**: average gap from the real daily count (lower is better); also the share of days inside its 95% range (should be ~95%) |
 | Closing-time model (boosted tree) | Scored on **requests from the last 30 days**, created after its training window | "Typical time for that complaint type" | **Within 2x**: share of requests predicted within 2x of the real time (higher is better); R² on its 20% held-out split |
 
-Fill in after the build: spike model typical miss __ % vs. __ % for the simple guess, __ % of days inside its range; closing-time model __ % within 2x vs. __ % for the simple guess.
+**Results (Nov 30 build):** the spike model's typical daily miss was 31.5% vs. 38% for "same weekday last week". The closing-time model predicted 64.3% of recent requests within 2x, vs. 65.4% for simply guessing the type's typical time. So on everyday accuracy both models are about as good as a strong simple guess, not clearly better. See the comparison below for what that means.
 
 ## Why these models (and not others)
 
@@ -184,7 +184,24 @@ We picked each model for the shape of its problem, then tested the main alternat
 | Isolation forest / k-means | No | Flag strange rows but don't say what "normal" is, so a warning can't say "48 vs. 12 expected". |
 | AutoML | No | Expensive and slow for a class budget, and a black box. |
 
-Fill in after the comparison build: within 2x for boosted tree __ %, random forest __ %, linear regression __ %, typical time __ %; typical miss for ARIMA_PLUS __ %, 4-week average __ %, last week __ %.
+**Comparison results (Nov 30 build, data the models never saw):**
+
+| Task | Model | Score |
+| --- | --- | --- |
+| Closing time (within 2x, higher is better) | Typical time for the type (simple guess) | 65.4% |
+| | **Boosted tree (chosen)** | **64.3%** |
+| | Random forest | 63.1% |
+| | Linear regression | 62.4% |
+| Daily counts (typical miss, lower is better) | Average of last 4 weeks (simple guess) | 30.9% |
+| | **ARIMA_PLUS (chosen)** | **31.5%** |
+| | Same weekday last week | 38.0% |
+
+**What this means:**
+
+- Among the ML models, our picks came out on top: boosted tree beat random forest and linear regression, and ARIMA_PLUS beat "last week".
+- But the strongest simple guesses tie the ML models on everyday accuracy (within about 1 point). Most of what predicts a 311 request is simply its complaint type and the recent level.
+- We keep the models for what the simple guesses can't do: ARIMA_PLUS gives an expected range and handles holidays and trend, which is what makes a spike measurable; the boosted tree adjusts for agency, borough, channel and time, so a warning compares like with like.
+- Caveat: the closing-time test only covers requests from the last 30 days that already closed, which favours quick requests. A test on an older, fully closed month would be fairer.
 
 ## Results and what we tuned
 
@@ -304,7 +321,6 @@ The branch is ready for review; three things change for the whole team once it i
 **Next steps**
 
 - [ ] Record the warning counts after the `ml_slow_z` = 2.5 change
-- [ ] Build `ml_freq_backtest` and `ml_model_comparison`, then fill in the accuracy blanks above
 - [ ] Open the pull request from `parthvi/ml` into `main` for Grace to review
 - [ ] Build the Streamlit Warning page on `ml_warnings` (Parthvi and Grace)
 - [ ] Add model choice, accuracy, tuning and the drift finding to the 12/8 slides
