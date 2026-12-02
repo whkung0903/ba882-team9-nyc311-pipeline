@@ -54,3 +54,10 @@ def test_summary_row_matches_bigquery_schema():
 def test_response_schema_parses_model_json():
     text = '{"headline": "h", "overview": "o", "key_findings": ["a", "b"], "watch_list": ["w"]}'
     assert WeeklySummary.model_validate_json(text).key_findings == ["a", "b"]
+
+
+def test_prompt_warns_that_top_lists_are_subsets():
+    from include.nyc311.genai_summary import SYSTEM_PROMPT
+
+    assert "subsets" in SYSTEM_PROMPT
+    assert "all_agencies_flow_total" in SYSTEM_PROMPT
