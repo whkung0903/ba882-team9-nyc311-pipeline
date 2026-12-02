@@ -68,6 +68,26 @@ with f1:
 with f2:
     boroughs = st.multiselect("Borough", sorted(warnings["borough"].dropna().unique()), placeholder="All boroughs")
 
+# ---- GenAI weekly briefing (dags/nyc311_genai_summary.py) ------------------------
+try:
+    brief = data.load_weekly_summary()
+except Exception:  # table not built yet, or no access: the page works without it
+    brief = None
+if brief is not None:
+    with st.container(border=True):
+        st.markdown(f":material/auto_awesome: **This week in 311:** {brief['headline']}")
+        st.caption(f"{pd.Timestamp(brief['week_start']):%b %d} – {pd.Timestamp(brief['week_end']):%b %d, %Y} · "
+                   f"written by {brief['model']} from the pipeline's weekly numbers")
+        with st.expander("Read the weekly briefing"):
+            st.write(brief["overview"])
+            b1, b2 = st.columns(2)
+            with b1:
+                st.markdown("**Key findings**")
+                st.markdown("\n".join(f"- {x}" for x in brief["key_findings"]))
+            with b2:
+                st.markdown("**Watch next week**")
+                st.markdown("\n".join(f"- {x}" for x in brief["watch_list"]))
+
 start, end = window if isinstance(window, tuple) and len(window) == 2 else (window, window)
 days = (end - start).days + 1
 in_borough = warnings["borough"].isin(boroughs) if boroughs else pd.Series(True, index=warnings.index)

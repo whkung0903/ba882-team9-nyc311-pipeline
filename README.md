@@ -111,6 +111,25 @@ cd dbt
 dbt build -s +ml_warnings ml_closing_evaluation ml_closing_feature_importance
 ```
 
+## GenAI weekly summary (`dags/nyc311_genai_summary.py`)
+
+Phase 3: a GenAI pipeline that adds to the warehouse. Every Monday at 12:00 (New York),
+after ingest and dbt have run, the DAG:
+
+1. `collect_metrics` – SQL over `nyc311_marts` and `nyc311_ml.ml_warnings`: this week vs. last
+   week by borough, complaint type and agency, the biggest spikes, overdue requests, chronic hotspots.
+2. `generate_summary` – sends only those numbers to Gemini (`google-genai`, Vertex AI) with a
+   Pydantic response schema, so the answer is always `headline`, `overview`, `key_findings`, `watch_list`.
+3. `write_summary` – replaces that week's row in `nyc311_genai.weekly_summary`, along with the exact
+   input (`metrics_json`), model and prompt version, so every summary can be traced back to its data.
+
+The dashboard shows the latest row at the top of the Early warnings page.
+Rebuild an older week: **Trigger DAG w/ config** → `{"week_end": "2026-11-29"}`.
+
+One-time GCP setup: enable the **Vertex AI API** (Agent Platform) in the project and give the
+pipeline's service account the **Vertex AI User** role (`roles/aiplatform.user`).
+Code: `include/nyc311/genai_summary.py`.
+
 ## Deploying to Astro
 
 Set these Environment Variables on the Astro Deployment (mark secrets as **Secret**):
@@ -124,6 +143,7 @@ Set these Environment Variables on the Astro Deployment (mark secrets as **Secre
 | `NYC311_APP_TOKEN` | ✔ | NYC Open Data app token |
 | `NYC311_LOOKBACK_DAYS` | | `4` (optional; days each run re-extracts) |
 | `GCP_SA_KEY_JSON` | ✔ | full JSON content of the service-account key |
+| `GENAI_MODEL` | | `gemini-3.8-flash` (optional; model for the weekly summary) |
 
 ## Working agreements
 

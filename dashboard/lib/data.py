@@ -5,6 +5,7 @@ on the team tables and on your own dev copies:
 
     GCP_PROJECT   default ba882-team9-fall26
     ML_DATASET    default nyc311_ml       (e.g. dev_parthvi_ml while developing)
+    GENAI_DATASET default nyc311_genai    (weekly GenAI summary, dags/nyc311_genai_summary.py)
 
 Credentials: your gcloud login (Cloud Shell) or Application Default Credentials.
 Results are cached for an hour; the pipeline only refreshes once a day.
@@ -18,6 +19,7 @@ from google.cloud import bigquery
 
 PROJECT = os.getenv("GCP_PROJECT", "ba882-team9-fall26")
 ML_DATASET = os.getenv("ML_DATASET", "nyc311_ml")
+GENAI_DATASET = os.getenv("GENAI_DATASET", "nyc311_genai")
 LOCATION = "us-central1"
 CACHE_SECONDS = 3600
 
@@ -271,3 +273,16 @@ def load_fair_test() -> pd.DataFrame:
     df["test_end"] = _to_date(df["test_end"])
     df["training_seconds"] = float("nan")
     return df
+
+
+def load_weekly_summary() -> pd.Series | None:
+    """Latest GenAI weekly briefing (nyc311_genai.weekly_summary), or None if there is none yet."""
+    df = _query(
+        f"""
+        select week_start, week_end, headline, overview, key_findings, watch_list, model, generated_at
+        from `{PROJECT}.{GENAI_DATASET}.weekly_summary`
+        order by week_end desc, generated_at desc
+        limit 1
+        """
+    )
+    return None if df.empty else df.iloc[0]

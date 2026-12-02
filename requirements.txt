@@ -3,6 +3,10 @@ google-cloud-storage>=2.16
 google-cloud-bigquery>=3.20
 requests>=2.31
 
+# Gemini on Vertex AI / Agent Platform for the weekly GenAI summary
+# (dags/nyc311_genai_summary.py). Same SDK as the Session 11-12 notebooks.
+google-genai>=3.0
+
 # Runs the dbt project as Airflow tasks (dags/nyc311_dbt.py). dbt itself is
 # installed in a separate virtualenv by the Dockerfile.
 astronomer-cosmos
