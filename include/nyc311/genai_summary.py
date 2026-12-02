@@ -35,7 +35,7 @@ ML_DATASET = os.getenv("ML_DATASET", "nyc311_ml")
 
 SUMMARY_TABLE = "weekly_summary"
 # Bump when the prompt or the response schema changes, so old and new rows can be told apart.
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"  # v2: all-agency totals, top agencies labelled as a subset
 
 
 # ---- response schema ------------------------------------------------------------
@@ -57,6 +57,8 @@ city operations managers who glance at a dashboard.
 Rules:
 - Use only the numbers in the JSON you are given. Never invent figures, causes or events.
 - When you mention a change, give both weeks' numbers or the percent change.
+- Lists named top_N or biggest_* are subsets: never present their sums as citywide totals.
+  Use totals and all_agencies_flow_total for citywide figures.
 - If something looks unusual, say it is worth checking rather than explaining why it happened.
 - Plain English, no jargon, no markdown.
 """.strip()
@@ -149,6 +151,14 @@ def collect_metrics(client: bigquery.Client, project: str, week_end: date) -> di
         order by complaint_count - coalesce(historical_median, 0) desc limit 5
     """)
 
+    agency_totals = q(f"""
+        select sum(created_count) as created,
+               sum(closed_count) as closed,
+               sum(net_flow) as net_flow
+        from {marts}.fct_agency_daily_flow`
+        where activity_date between @week_start and @week_end
+    """)
+
     agencies = q(f"""
         select agency,
                sum(created_count) as created,
@@ -189,7 +199,8 @@ def collect_metrics(client: bigquery.Client, project: str, week_end: date) -> di
         "requests_by_borough": by_borough,
         "top_complaint_types": top_types,
         "biggest_rule_based_spikes": biggest_spikes,
-        "top_agencies_flow": agencies,
+        "all_agencies_flow_total": agency_totals,
+        "top_6_agencies_by_volume": agencies,
         "open_and_overdue_requests_now": overdue,
         "chronic_hotspots": chronic_hotspots,
         "ml_warnings_this_week": ml_warnings,
