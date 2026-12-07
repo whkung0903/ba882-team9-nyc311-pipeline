@@ -61,8 +61,11 @@ vars:
   ml_slow_z: 2.5
   # ...and at least this many hours longer, so 10-minute jobs taking 30 minutes don't count
   ml_slow_min_extra_hours: 24
-  # ml_warnings covers the last N days up to the as-of date
+  # slow / late request warnings: requests created in the last N days up to the as-of date
+  # (older requests are the ones the closing-time model trained on)
   ml_warning_days: 30
+  # complaint spike warnings: 0 = every day since history_start_date; N > 0 = only the last N days
+  ml_spike_warning_days: 0
   # backtest of the frequency model: hide the last N days from it, then check its forecast
   ml_backtest_days: 14
   # build ml_model_comparison (trains 2 extra models; run on demand, not daily):
