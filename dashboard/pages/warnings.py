@@ -56,15 +56,20 @@ if warnings.empty:
 
 cutoff = warnings["reporting_cutoff_date"].max()
 first_day = warnings["warning_date"].min()
+slow_rows = warnings[warnings["warning_type"].isin(["SLOW_CLOSE", "RUNNING_LATE"])]
+slow_first = slow_rows["warning_date"].min() if not slow_rows.empty else None
+SLOW_NOTE = (f"Slow and late requests cover requests created since {slow_first:%b %d} "
+             "(the last 30 days); older requests are the ones the model learned from." if slow_first else "")
 
 # ---- header + filters (one row) ------------------------------------------------
 head, f1, f2 = st.columns([2.2, 1.2, 1.2], vertical_alignment="bottom")
 with head:
     st.title("NYC 311 Early Warning")
-    st.caption(f"Machine learning on NYC 311 requests · data through **{cutoff:%b %d, %Y}**")
+    st.caption(f"Machine learning on NYC 311 requests · **{first_day:%b %d} – {cutoff:%b %d, %Y}**")
 with f1:
-    window = st.date_input("Dates", value=(max(first_day, cutoff - timedelta(days=13)), cutoff),
-                           min_value=first_day, max_value=cutoff)
+    window = st.date_input("Dates", value=(first_day, cutoff), min_value=first_day, max_value=cutoff,
+                           help="Complaint spikes go back to the start of the data; slow and late requests "
+                                "cover the last 30 days.")
 with f2:
     boroughs = st.multiselect("Borough", sorted(warnings["borough"].dropna().unique()), placeholder="All boroughs")
 
@@ -95,13 +100,15 @@ with overview:
         "Days a borough got far more of one complaint type than the model expected.")
     kpi(k2, "Slow closes", lambda d: d["warning_type"] == "SLOW_CLOSE",
         lambda d: d["warning_type"] == "SLOW_CLOSE",
-        "Closed requests that took far longer than similar requests usually take.")
+        "Closed requests that took far longer than similar requests usually take. Covers the last 30 days.")
     kpi(k3, "Running late", lambda d: d["warning_type"] == "RUNNING_LATE",
         lambda d: d["warning_type"] == "RUNNING_LATE",
-        "Requests still open and already far past their predicted closing time.")
+        "Requests still open and already far past their predicted closing time. Covers the last 30 days.")
     kpi(k4, "High severity", lambda d: d["severity"] == "HIGH", lambda d: d["severity"] == "HIGH",
         "The most extreme warnings of any type.")
 
+    if SLOW_NOTE and slow_first and start < slow_first:
+        st.caption(":material/info: " + SLOW_NOTE)
     if view.empty:
         st.info("No warnings for these dates and boroughs.")
     else:
@@ -109,7 +116,7 @@ with overview:
         c_day, c_boro = st.columns([3, 2], gap="large")
         with c_day:
             st.subheader("When?")
-            day_event = st.altair_chart(charts.daily_bars(view), on_select="rerun", key="ov_day", width="stretch")
+            day_event = st.altair_chart(charts.daily_bars(view, slow_first), on_select="rerun", key="ov_day", width="stretch")
         with c_boro:
             st.subheader("Which borough?")
             boro_event = st.altair_chart(charts.borough_bars(view), on_select="rerun", key="ov_boro", width="stretch")
@@ -264,6 +271,8 @@ with spikes_tab:
 with slow_tab:
     st.markdown("The model predicts **how long each request should take** from its type, agency, borough "
                 "and time. Requests far above that prediction become warnings.")
+    if SLOW_NOTE:
+        st.caption(":material/info: " + SLOW_NOTE)
     try:
         evaluation, importance = data.load_model_quality()
         rmse = data.rmse(evaluation)
