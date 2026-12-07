@@ -1,5 +1,8 @@
--- The dashboard's Warning section: one row per ML warning in the last
--- ml_warning_days up to the as-of date.
+-- The dashboard's Warning section: one row per ML warning up to the as-of date.
+--   complaint spikes: every day since history_start_date (or only the last
+--     ml_spike_warning_days, if set above 0)
+--   slow / late requests: requests created in the last ml_warning_days, the
+--     ones the closing-time model did not train on
 --   COMPLAINT_SPIKE : a borough x complaint type had far more requests than
 --                     the ARIMA_PLUS model expected that day
 --   SLOW_CLOSE      : a closed request took far longer than predicted
@@ -39,7 +42,10 @@ with spikes as (
     left join {{ ref('dim_complaint_type') }} t
         on a.complaint_type = t.complaint_type
     where a.is_ml_alert
-      and a.complaint_date > date_sub({{ cutoff }}, interval {{ var('ml_warning_days') }} day)
+      and a.complaint_date <= {{ cutoff }}
+      {% if var('ml_spike_warning_days') | int > 0 %}
+      and a.complaint_date > date_sub({{ cutoff }}, interval {{ var('ml_spike_warning_days') }} day)
+      {% endif %}
 
 ),
 
