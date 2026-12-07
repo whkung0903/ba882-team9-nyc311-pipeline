@@ -133,7 +133,7 @@ The closing-time model predicts how many hours each request should take to close
 
 ## The warnings table (what the dashboard reads)
 
-`ml_warnings` is the one table the dashboard needs: one row per warning from the last 30 days, both models combined, already sorted into three types.
+`ml_warnings` is the one table the dashboard needs: one row per warning, both models combined, already sorted into three types. Complaint spikes cover every day since July 1; slow and late requests cover requests created in the last 30 days, because older requests are the ones the closing-time model learned from.
 
 | Warning type | Comes from | Meaning |
 | --- | --- | --- |
@@ -287,7 +287,8 @@ Anyone on the team can build the ML tables into their own dev datasets from Clou
 | `ml_closing_sample_rate` | 0.25 | Share of closed requests used to train the closing-time model |
 | `ml_slow_z` | 2.5 | How many typical errors slower than predicted before a warning |
 | `ml_slow_min_extra_hours` | 24 | Minimum hours late before a warning |
-| `ml_warning_days` | 30 | How many days back the warnings go |
+| `ml_warning_days` | 30 | How many days back the slow / late request warnings go |
+| `ml_spike_warning_days` | 0 | Spike warnings: 0 = every day since July 1, or only the last N days |
 | `ml_backtest_days` | 14 | Days hidden from the spike model for its accuracy check |
 | `ml_compare_models` | false | Set to true to build `ml_model_comparison` (trains 2 extra models) |
 
