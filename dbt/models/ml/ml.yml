@@ -130,7 +130,7 @@ models:
     description: ML.GLOBAL_EXPLAIN attribution per feature for closing_time_model.
 
   - name: ml_warnings
-    description: Dashboard Warning section - ML warnings (complaint spikes, slow closes, requests running late) in the last ml_warning_days.
+    description: Dashboard Warning section - complaint spikes for every day since history_start_date (ml_spike_warning_days to limit), and slow closes / requests running late for requests created in the last ml_warning_days.
     columns:
       - name: warning_date
         tests: [not_null]

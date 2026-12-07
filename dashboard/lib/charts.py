@@ -53,7 +53,8 @@ def _type_color(legend=True) -> alt.Color:
     return alt.Color(
         "type_label:N",
         title=None,
-        legend=alt.Legend(orient="bottom", direction="horizontal") if legend else None,
+        legend=alt.Legend(orient="bottom", direction="horizontal", labelLimit=120, columnPadding=10,
+                          symbolSize=80) if legend else None,
         scale=alt.Scale(domain=[WARNING_LABELS[t] for t in WARNING_TYPES], range=WARNING_COLORS),
     )
 
@@ -290,7 +291,7 @@ def agreement_bars(df: pd.DataFrame) -> alt.Chart:
 
 
 # ---- overview cross-filters ---------------------------------------------------
-def daily_bars(df: pd.DataFrame) -> alt.Chart:
+def daily_bars(df: pd.DataFrame, slow_start=None) -> alt.Chart:
     """Warnings per day, stacked by type. Click a day to filter the rest of the tab."""
     d = df.groupby(["warning_date", "warning_type"]).size().rename("warnings").reset_index()
     d["type_label"] = d["warning_type"].map(WARNING_LABELS)
@@ -313,6 +314,13 @@ def daily_bars(df: pd.DataFrame) -> alt.Chart:
         .add_params(pick)
         .properties(height=220)
     )
+    if slow_start is not None and slow_start > df["warning_date"].min():
+        mark = pd.DataFrame({"day": [pd.Timestamp(slow_start).strftime("%Y-%m-%d")],
+                             "t": ["slow-request warnings start (last 30 days)"]})
+        rule = alt.Chart(mark).mark_rule(color="#666666", strokeDash=[4, 3]).encode(x="day:O")
+        tag = alt.Chart(mark).mark_text(align="right", dx=-6, y=8, fontSize=12, color=TEXT_2).encode(
+            x="day:O", text="t:N")
+        chart = alt.layer(chart, rule, tag)
     return _style(chart)
 
 
